@@ -17,6 +17,22 @@ public enum ClaimStatus
     Rejected
 }
 
+/// <summary>Where a request to Finance stands.</summary>
+public enum LedgerStatus
+{
+    /// <summary>Not sent.</summary>
+    None,
+
+    /// <summary>Sent; waiting for Finance's answer.</summary>
+    Pending,
+
+    /// <summary>Finance wrote the entry.</summary>
+    Posted,
+
+    /// <summary>Finance refused (no posting rule, period closed); can be sent again.</summary>
+    Rejected
+}
+
 /// <summary>What is typed on one line of a claim.</summary>
 public sealed record ClaimLineDetails(DateOnly Date, string? CategoryCode, string? Description, decimal Amount, decimal VatAmount, string? ReceiptRef);
 
@@ -69,6 +85,31 @@ public sealed class ExpenseClaim : AggregateRoot<int>, ITenantOwned
 
     /// <summary>Why a rejected claim was turned down.</summary>
     public string? RejectedReason { get; private set; }
+
+    /// <summary>The claim's entry in Finance (document type <c>expense-claim</c>): the expenses against what is owed to the employee.</summary>
+    public LedgerStatus LedgerStatus { get; private set; }
+
+    public int LedgerAttempt { get; private set; }
+    public string? LedgerEntry { get; private set; }
+    public string? LedgerCode { get; private set; }
+    public string? LedgerReason { get; private set; }
+
+    /// <summary>The payment to the employee and its entry in Finance (document type <c>expense-payment</c>).</summary>
+    public LedgerStatus PaymentStatus { get; private set; }
+
+    public int PaymentAttempt { get; private set; }
+    public string? PaymentEntry { get; private set; }
+    public string? PaymentCode { get; private set; }
+    public string? PaymentReason { get; private set; }
+    public DateOnly? PaidOn { get; private set; }
+
+    /// <summary>"cash" or "bank": where the money came from.</summary>
+    public string? PaidFrom { get; private set; }
+
+    public string? PaymentReference { get; private set; }
+    public string? PaidBy { get; private set; }
+
+    public bool IsPaid => PaymentStatus == LedgerStatus.Posted;
 
     public int Version { get; private set; }
 
@@ -144,6 +185,76 @@ public sealed class ExpenseClaim : AggregateRoot<int>, ITenantOwned
         Version++;
     }
 
+    /// <summary>The date the claim's entry is booked on: the day it was approved.</summary>
+    public DateOnly LedgerDate => DateOnly.FromDateTime((DecidedAt ?? CreatedAt).UtcDateTime);
+
+    /// <summary>The claim is about to be sent to Finance. Returns the send number.</summary>
+    public int SendToLedger()
+    {
+        if (Status != ClaimStatus.Approved) throw new DomainException("Only an approved claim is sent to Finance.");
+        if (LedgerStatus == LedgerStatus.Posted) throw new DomainException("The claim is already booked in Finance.");
+        if (LedgerStatus == LedgerStatus.Pending) throw new DomainException("The claim was sent to Finance and is waiting for its answer.");
+        LedgerAttempt++;
+        (LedgerStatus, LedgerEntry, LedgerCode, LedgerReason) = (LedgerStatus.Pending, null, null, null);
+        Version++;
+        return LedgerAttempt;
+    }
+
+    /// <summary>Finance's answer to send number <paramref name="attempt"/>. False: an answer to an older send, ignored.</summary>
+    public bool LedgerBooked(int attempt, string entryNumber)
+    {
+        if (attempt != LedgerAttempt || LedgerStatus != LedgerStatus.Pending) return false;
+        (LedgerStatus, LedgerEntry, LedgerCode, LedgerReason) = (LedgerStatus.Posted, Limit(entryNumber, 50), null, null);
+        Version++;
+        return true;
+    }
+
+    public bool LedgerRefused(int attempt, string code, string reason)
+    {
+        if (attempt != LedgerAttempt || LedgerStatus != LedgerStatus.Pending) return false;
+        (LedgerStatus, LedgerEntry, LedgerCode, LedgerReason) = (LedgerStatus.Rejected, null, Limit(code, 50), Limit(reason, 500));
+        Version++;
+        return true;
+    }
+
+    /// <summary>
+    /// Records the payment to the employee and asks Finance to book it. Only a claim Finance has booked is paid; the day is not before the approval and not after
+    /// <paramref name="today"/>; the money came from <c>cash</c> or <c>bank</c>. Returns the send number.
+    /// </summary>
+    public int Pay(DateOnly paidOn, string? from, string? reference, string? user, DateOnly today)
+    {
+        if (LedgerStatus != LedgerStatus.Posted) throw new DomainException("Only a claim booked in Finance is paid.");
+        if (PaymentStatus == LedgerStatus.Posted) throw new DomainException("The claim is already paid.");
+        if (PaymentStatus == LedgerStatus.Pending) throw new DomainException("The payment was sent to Finance and is waiting for its answer.");
+        var source = (from ?? "").Trim().ToLowerInvariant();
+        if (source is not ("cash" or "bank")) throw new DomainException("The money came from cash or bank.");
+        if (paidOn > today) throw new DomainException("The payment date is in the future.");
+        if (paidOn < LedgerDate) throw new DomainException("The payment date is before the claim was approved.");
+        (PaidOn, PaidFrom, PaymentReference, PaidBy) = (paidOn, source, Rules.Text(reference, Rules.ReceiptMaxLength, "payment reference"), Rules.Text(user, 100, "user"));
+        PaymentAttempt++;
+        (PaymentStatus, PaymentEntry, PaymentCode, PaymentReason) = (LedgerStatus.Pending, null, null, null);
+        Version++;
+        return PaymentAttempt;
+    }
+
+    public bool PaymentBooked(int attempt, string entryNumber)
+    {
+        if (attempt != PaymentAttempt || PaymentStatus != LedgerStatus.Pending) return false;
+        (PaymentStatus, PaymentEntry, PaymentCode, PaymentReason) = (LedgerStatus.Posted, Limit(entryNumber, 50), null, null);
+        Version++;
+        return true;
+    }
+
+    public bool PaymentRefused(int attempt, string code, string reason)
+    {
+        if (attempt != PaymentAttempt || PaymentStatus != LedgerStatus.Pending) return false;
+        (PaymentStatus, PaymentEntry, PaymentCode, PaymentReason) = (LedgerStatus.Rejected, null, Limit(code, 50), Limit(reason, 500));
+        Version++;
+        return true;
+    }
+
+    private static string Limit(string text, int max) => text.Length <= max ? text : text[..max];
+
     public void EnsureDeletable()
     {
         if (Status != ClaimStatus.Draft) throw new DomainException("Only a draft claim is deleted; a submitted, approved or rejected claim is kept.");
@@ -162,10 +273,19 @@ public sealed class ClaimByIdSpec : SingleResultSpecification<ExpenseClaim>
 /// <summary>Claims of a company, newest first, filtered; <c>skip</c> of null (no paging) counts them.</summary>
 public sealed class ClaimsOfCompanySpec : Specification<ExpenseClaim>
 {
-    public ClaimsOfCompanySpec(string company, ClaimStatus? status, string? employee, string? createdBy, int? skip = null, int? take = null)
+    /// <param name="phase">draft, submitted, rejected, approved (not yet booked in Finance), posted (booked, not paid) or paid; null for all.</param>
+    public ClaimsOfCompanySpec(string company, string? phase, string? employee, string? createdBy, int? skip = null, int? take = null)
     {
         Query.Where(c => c.CompanyCode == company);
-        if (status is { } s) Query.Where(c => c.Status == s);
+        switch (phase)
+        {
+            case "draft": Query.Where(c => c.Status == ClaimStatus.Draft); break;
+            case "submitted": Query.Where(c => c.Status == ClaimStatus.Submitted); break;
+            case "rejected": Query.Where(c => c.Status == ClaimStatus.Rejected); break;
+            case "approved": Query.Where(c => c.Status == ClaimStatus.Approved && c.LedgerStatus != LedgerStatus.Posted); break;
+            case "posted": Query.Where(c => c.Status == ClaimStatus.Approved && c.LedgerStatus == LedgerStatus.Posted && c.PaymentStatus != LedgerStatus.Posted); break;
+            case "paid": Query.Where(c => c.PaymentStatus == LedgerStatus.Posted); break;
+        }
         if (employee is not null) Query.Where(c => c.EmployeeNumber == employee);
         if (createdBy is not null) Query.Where(c => c.CreatedBy == createdBy);
         if (skip is null) return;

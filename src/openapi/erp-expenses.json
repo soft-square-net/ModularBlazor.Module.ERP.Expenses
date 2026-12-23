@@ -2,8 +2,8 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Expenses",
-    "description": "ERP expenses: expense claims and petty cash, booked through Finance. This slice (X0) has the module, its company and employee copies and an empty page.",
-    "version": "0.1.0"
+    "description": "ERP expenses: expense claims and petty cash, booked through Finance. Slice X1 has expense categories and claims (draft, submit, approve or reject by a second person).",
+    "version": "0.2.0"
   },
   "servers": [
     {
@@ -534,6 +534,106 @@
         }
       }
     },
+    "/api/erp-expenses/claims/{company}/{id}/post": {
+      "post": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_PostClaim",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-expenses/claims/{company}/{id}/pay": {
+      "post": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_PayClaim",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-expenses/claims/{company}/{id}/reject": {
       "post": {
         "tags": [
@@ -823,6 +923,75 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "ledgerStatus": {
+            "type": "string",
+            "default": "none"
+          },
+          "ledgerEntry": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ledgerCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ledgerReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paymentStatus": {
+            "type": "string",
+            "default": "none"
+          },
+          "paymentEntry": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paymentCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paymentReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paidOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "paidFrom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paymentReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paidBy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1144,6 +1313,37 @@
           "total": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "PayBody": {
+        "required": [
+          "version",
+          "paidOn",
+          "paidFrom",
+          "reference"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "paidOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "paidFrom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

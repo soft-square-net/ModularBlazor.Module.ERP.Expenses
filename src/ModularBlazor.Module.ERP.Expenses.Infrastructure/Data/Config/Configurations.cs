@@ -65,7 +65,18 @@ public sealed class ExpenseClaimConfiguration : IEntityTypeConfiguration<Expense
         claim.Property(c => c.DecidedBy).HasMaxLength(100);
         claim.Property(c => c.RejectedReason).HasMaxLength(Rules.ReasonMaxLength);
         claim.Property(c => c.Version).IsConcurrencyToken();
-        claim.Ignore(c => c.Total);
+        claim.Property(c => c.LedgerStatus).HasConversion<string>().HasMaxLength(20);
+        claim.Property(c => c.LedgerEntry).HasMaxLength(50);
+        claim.Property(c => c.LedgerCode).HasMaxLength(50);
+        claim.Property(c => c.LedgerReason).HasMaxLength(Rules.ReasonMaxLength);
+        claim.Property(c => c.PaymentStatus).HasConversion<string>().HasMaxLength(20);
+        claim.Property(c => c.PaymentEntry).HasMaxLength(50);
+        claim.Property(c => c.PaymentCode).HasMaxLength(50);
+        claim.Property(c => c.PaymentReason).HasMaxLength(Rules.ReasonMaxLength);
+        claim.Property(c => c.PaidFrom).HasMaxLength(10);
+        claim.Property(c => c.PaymentReference).HasMaxLength(Rules.ReceiptMaxLength);
+        claim.Property(c => c.PaidBy).HasMaxLength(100);
+        claim.Ignore(c => c.Total).Ignore(c => c.IsPaid).Ignore(c => c.LedgerDate);
         claim.HasIndex(c => new { c.TenantId, c.CompanyCode, c.Status });
         claim.HasIndex(c => new { c.TenantId, c.CompanyCode, c.EmployeeNumber });
         claim.OwnsMany(c => c.Lines, line =>

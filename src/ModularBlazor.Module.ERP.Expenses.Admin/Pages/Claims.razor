@@ -103,6 +103,50 @@
           <button type="button" id="rp-reopen" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.ReopenClaimAsync(_company, claim.Id, new VersionBody { Version = claim.Version }))" disabled="@Busy">@L["Reopen as a draft"]</button>
         }
       </div>
+      @if (claim.Status is "approved" or "posted" or "paid")
+      {
+        <div class="rp-status" id="rp-finance">
+          <h3 class="mud-typography mud-typography-subtitle1">@L["Finance"]</h3>
+          <dl class="rp-facts">
+            <div><dt>@L["Claim entry"]</dt><dd id="rp-ledger-status">@LedgerText(claim.LedgerStatus)@(claim.LedgerEntry is { } entry ? " - " + entry : "")</dd></div>
+            @if (claim.LedgerReason is { } ledgerReason) { <div><dt>@L["Refused because"]</dt><dd id="rp-ledger-reason">@ledgerReason</dd></div> }
+            @if (claim.PaymentStatus != "none")
+            {
+              <div><dt>@L["Payment"]</dt><dd id="rp-payment-status">@LedgerText(claim.PaymentStatus)@(claim.PaymentEntry is { } paymentEntry ? " - " + paymentEntry : "")</dd></div>
+              <div><dt>@L["Paid on"]</dt><dd><bdi dir="ltr">@(claim.PaidOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "-")</bdi> (@(claim.PaidFrom == "bank" ? L["Bank"] : L["Cash"]))</dd></div>
+              @if (claim.PaymentReason is { } paymentReason) { <div><dt>@L["Refused because"]</dt><dd id="rp-payment-reason">@paymentReason</dd></div> }
+            }
+          </dl>
+          @if (claim.LedgerStatus is "none" or "rejected")
+          {
+            <button type="button" id="rp-post" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.PostClaimAsync(_company, claim.Id, new VersionBody { Version = claim.Version }))" disabled="@Busy">@(claim.LedgerStatus == "rejected" ? L["Send to Finance again"] : L["Send to Finance"])</button>
+          }
+          else if (claim.LedgerStatus == "pending")
+          {
+            <p class="mud-typography mud-typography-body2 rp-muted" id="rp-ledger-pending">@L["Sent to Finance; waiting for its answer."]</p>
+          }
+          @if (claim.LedgerStatus == "posted" && claim.PaymentStatus is "none" or "rejected")
+          {
+            <form class="rp-form rp-status" id="rp-pay-form" @onsubmit="PayAsync" @onsubmit:preventDefault>
+              <label class="rp-field">@L["Paid on"]<input id="rp-pay-date" type="date" class="mud-input-slot" dir="ltr" required @bind="_paidOn" /></label>
+              <label class="rp-field">@L["Paid from"]
+                <select id="rp-pay-from" class="mud-input-slot" @bind="_paidFrom">
+                  <option value="cash">@L["Cash"]</option>
+                  <option value="bank">@L["Bank"]</option>
+                </select>
+              </label>
+              <label class="rp-field">@L["Payment reference"]<input id="rp-pay-ref" class="mud-input-slot" dir="ltr" maxlength="100" @bind="_payRef" /></label>
+              <div class="rp-row-actions">
+                <button type="submit" id="rp-pay" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@(claim.PaymentStatus == "rejected" ? L["Send the payment again"] : L["Record the payment"])</button>
+              </div>
+            </form>
+          }
+          else if (claim.PaymentStatus == "pending")
+          {
+            <p class="mud-typography mud-typography-body2 rp-muted" id="rp-payment-pending">@L["The payment was sent to Finance; waiting for its answer."]</p>
+          }
+        </div>
+      }
       @if (_rejecting)
       {
         <form class="rp-form rp-status" id="rp-reject-form" @onsubmit="RejectAsync" @onsubmit:preventDefault>
@@ -178,7 +222,7 @@
 
 @code {
   private const int PageSize = 20;
-  private static readonly string[] Statuses = ["draft", "submitted", "approved", "rejected"];
+  private static readonly string[] Statuses = ["draft", "submitted", "approved", "posted", "paid", "rejected"];
 
   private sealed record Company(string Code, string NameEn, string NameAr);
 
@@ -214,6 +258,9 @@
   private ClaimForm? _form;
   private bool _rejecting;
   private string _reason = "";
+  private DateTime? _paidOn = DateTime.Today;
+  private string _paidFrom = "cash";
+  private string? _payRef;
   private MudTailDataTable? _table;
   private List<object>? _rows;
 
@@ -231,8 +278,18 @@
   {
     "submitted" => L["Submitted"].Value,
     "approved" => L["Approved"].Value,
+    "posted" => L["Booked in Finance"].Value,
+    "paid" => L["Paid"].Value,
     "rejected" => L["Rejected"].Value,
     _ => L["Draft"].Value
+  };
+
+  private string LedgerText(string status) => status switch
+  {
+    "pending" => L["Waiting for Finance"].Value,
+    "posted" => L["Booked"].Value,
+    "rejected" => L["Refused"].Value,
+    _ => L["Not sent"].Value
   };
 
   private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
@@ -363,6 +420,9 @@
     });
     if (moved) await LoadAsync();
   }
+
+  private Task PayAsync() =>
+    _claim is { } c ? MoveAsync(() => Api.PayClaimAsync(_company, c.Id, new PayBody { Version = c.Version, PaidOn = DateOnly.FromDateTime(_paidOn ?? DateTime.Today), PaidFrom = _paidFrom, Reference = _payRef })) : Task.CompletedTask;
 
   private Task RejectAsync() =>
     _claim is { } c ? MoveAsync(() => Api.RejectClaimAsync(_company, c.Id, new RejectBody { Version = c.Version, Reason = _reason })) : Task.CompletedTask;

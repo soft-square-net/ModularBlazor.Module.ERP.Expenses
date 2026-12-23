@@ -19,7 +19,7 @@ public sealed class ClaimsPageTests : ExpensesTestContext
 
         page.Find("#rp-count").TextContent.ShouldContain("1");
         page.FindAll("#rp-company option").Select(o => o.GetAttribute("value")).ShouldBe(["HQ"]);
-        page.FindAll("#rp-f-status option").Select(o => o.GetAttribute("value")).ShouldBe(["", "draft", "submitted", "approved", "rejected"]);
+        page.FindAll("#rp-f-status option").Select(o => o.GetAttribute("value")).ShouldBe(["", "draft", "submitted", "approved", "posted", "paid", "rejected"]);
     }
 
     [Fact]
@@ -108,5 +108,53 @@ public sealed class ClaimsPageTests : ExpensesTestContext
         page.Find("#rp-reject").Click();
 
         page.Find("#rp-reject-reason").ShouldNotBeNull();
+    }
+
+    private void OpenClaimAs(string status, string ledger, string payment = "none")
+    {
+        Api.Answers["/api/erp-expenses/claims/HQ/7"] = FakeApi.Claim(status, ledger: ledger, payment: payment);
+        Api.Answers["/api/erp-expenses/claims/HQ"] = Api.Answers["/api/erp-expenses/claims/HQ"].Replace("\"draft\"", $"\"{status}\"");
+    }
+
+    private IRenderedComponent<Claims> RenderWithOpenClaim(string status, string ledger, string payment = "none")
+    {
+        OpenClaimAs(status, ledger, payment);
+        var page = Render();
+        // The list is a MudTail table; the card opens as the table reports a row click, which the page handles by id.
+        page.InvokeAsync(() => page.Instance.GetType().GetMethod("OpenAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(page.Instance, ["7"]));
+        page.WaitForAssertion(() => page.Find("#rp-claim-card"));
+        return page;
+    }
+
+    [Fact]
+    public void AnApprovedClaimNotYetSentOffersSendToFinance()
+    {
+        var page = RenderWithOpenClaim("approved", "none");
+
+        page.Find("#rp-ledger-status").TextContent.ShouldContain("Not sent");
+        page.FindAll("#rp-pay-form").Count.ShouldBe(0);
+        page.Find("#rp-post").Click();
+
+        page.WaitForAssertion(() => Api.Calls.ShouldContain(("POST", "/api/erp-expenses/claims/HQ/7/post")));
+        page.WaitForAssertion(() => page.Find("#rp-ledger-pending"));
+        page.FindAll("#rp-post").Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ABookedClaimOffersThePaymentFormAndPostsItsFields()
+    {
+        var page = RenderWithOpenClaim("posted", "posted");
+
+        page.Find("#rp-ledger-status").TextContent.ShouldContain("JE-5");
+        page.FindAll("#rp-post").Count.ShouldBe(0);
+        page.Find("#rp-pay-from").Change("bank");
+        page.Find("#rp-pay-ref").Change("T-55");
+        page.Find("#rp-pay-form").Submit();
+
+        page.WaitForAssertion(() => Api.Calls.ShouldContain(("POST", "/api/erp-expenses/claims/HQ/7/pay")));
+        var body = Api.Bodies["POST /api/erp-expenses/claims/HQ/7/pay"];
+        body.ShouldContain("\"paidFrom\":\"bank\"");
+        body.ShouldContain("\"reference\":\"T-55\"");
+        page.WaitForAssertion(() => page.Find("#rp-payment-pending"));
     }
 }

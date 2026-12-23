@@ -71,18 +71,22 @@ public sealed class FakeApi : HttpMessageHandler
         ["POST /api/erp-expenses/claims/HQ"] = Claim("draft"),
         ["/api/erp-expenses/claims/HQ/7"] = Claim("draft"),
         ["POST /api/erp-expenses/claims/HQ/7/submit"] = Claim("submitted"),
+        ["POST /api/erp-expenses/claims/HQ/7/post"] = Claim("approved", ledger: "pending"),
+        ["POST /api/erp-expenses/claims/HQ/7/pay"] = Claim("posted", ledger: "posted", payment: "pending"),
         ["/api/erp-expenses/dashboard/HQ"] = """
             { "companyCode": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل", "baseCurrency": "EGP", "generatedAt": "2027-03-15T09:00:00+00:00", "tiles": [] }
             """,
     };
 
     /// <summary>A claim as the API answers it, in the given status; <paramref name="canDecide"/> is false for the person who submitted it.</summary>
-    public static string Claim(string status, bool canDecide = false) => $$"""
+    public static string Claim(string status, bool canDecide = false, string ledger = "none", string payment = "none") => $$"""
         { "id": 7, "number": "EX-000007", "companyCode": "HQ", "employeeNumber": "E-001", "employeeName": "Sara Ali / سارة علي", "purpose": "Cairo trip", "status": "{{status}}",
           "currency": "EGP", "total": 100.00,
           "lines": [ { "number": 1, "date": "2027-03-10", "categoryCode": "TRAVEL", "description": "Taxi", "amount": 100.00, "vatAmount": 14.00, "receiptRef": null } ],
           "createdAt": "2027-03-15T09:00:00+00:00", "createdBy": "ann", "submittedAt": null, "submittedBy": null, "decidedAt": null, "decidedBy": null, "rejectedReason": null,
-          "canBeDecidedByMe": {{(canDecide ? "true" : "false")}}, "version": 1 }
+          "canBeDecidedByMe": {{(canDecide ? "true" : "false")}}, "version": 1,
+          "ledgerStatus": "{{ledger}}", "ledgerEntry": {{(ledger == "posted" ? "\"JE-5\"" : "null")}}, "ledgerCode": null, "ledgerReason": null,
+          "paymentStatus": "{{payment}}", "paymentEntry": null, "paymentCode": null, "paymentReason": null, "paidOn": null, "paidFrom": null, "paymentReference": null, "paidBy": null }
         """;
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

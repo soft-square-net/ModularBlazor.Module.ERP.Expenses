@@ -1,4 +1,5 @@
 using ModularBlazor.Module.ERP.Expenses.UseCases.Claims;
+using ModularBlazor.Module.ERP.Expenses.UseCases.Ledger;
 
 namespace ModularBlazor.Module.ERP.Expenses.Web.Endpoints;
 
@@ -13,6 +14,10 @@ public static class ClaimEndpoints
 
     public sealed record RejectBody(int Version, string? Reason);
 
+    /// <param name="PaidOn">The day the money was paid out.</param>
+    /// <param name="PaidFrom">"cash" or "bank".</param>
+    public sealed record PayBody(int Version, DateOnly PaidOn, string? PaidFrom, string? Reference);
+
     public static void Map(IEndpointRouteBuilder group)
     {
         group.MapGet("/{company}", ListAsync).RequirePermission(ExpensesPermissions.ClaimsRead).WithName("Expenses_ListClaims");
@@ -23,6 +28,8 @@ public static class ClaimEndpoints
         group.MapPost("/{company}/{id:int}/submit", SubmitAsync).RequirePermission(ExpensesPermissions.ClaimsWrite).WithName("Expenses_SubmitClaim");
         group.MapPost("/{company}/{id:int}/reopen", ReopenAsync).RequirePermission(ExpensesPermissions.ClaimsWrite).WithName("Expenses_ReopenClaim");
         group.MapPost("/{company}/{id:int}/approve", ApproveAsync).RequirePermission(ExpensesPermissions.ClaimsApprove).WithName("Expenses_ApproveClaim");
+        group.MapPost("/{company}/{id:int}/post", PostAsync).RequirePermission(ExpensesPermissions.ClaimsPost).WithName("Expenses_PostClaim");
+        group.MapPost("/{company}/{id:int}/pay", PayAsync).RequirePermission(ExpensesPermissions.ClaimsPay).WithName("Expenses_PayClaim");
         group.MapPost("/{company}/{id:int}/reject", RejectAsync).RequirePermission(ExpensesPermissions.ClaimsApprove).WithName("Expenses_RejectClaim");
     }
 
@@ -52,4 +59,10 @@ public static class ClaimEndpoints
 
     private static async Task<Results<Ok<ClaimDto>, ProblemHttpResult>> RejectAsync(string company, int id, RejectBody b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new MoveClaimCommand(company, id, b.Version, ClaimStep.Reject, b.Reason), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<ClaimDto>, ProblemHttpResult>> PostAsync(string company, int id, VersionBody b, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new PostClaimCommand(company, id, b.Version), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<ClaimDto>, ProblemHttpResult>> PayAsync(string company, int id, PayBody b, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new PayClaimCommand(company, id, b.Version, b.PaidOn, b.PaidFrom, b.Reference), ct)).ToOkResult();
 }

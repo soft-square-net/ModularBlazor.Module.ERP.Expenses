@@ -14,13 +14,16 @@ public static class ClaimWords
 
     public static string Name(ClaimStatus status) => status.ToString().ToLowerInvariant();
 
-    public static ClaimStatus? Status(string? word) => string.IsNullOrWhiteSpace(word) ? null : word.Trim().ToLowerInvariant() switch
+    /// <summary>Where a claim stands: its status, and for an approved claim whether Finance booked it ("posted") and whether it was paid ("paid").</summary>
+    public static string Phase(ExpenseClaim c) => c.Status != ClaimStatus.Approved ? Name(c.Status) : c.IsPaid ? "paid" : c.LedgerStatus == LedgerStatus.Posted ? "posted" : "approved";
+
+    public static string Name(LedgerStatus status) => status.ToString().ToLowerInvariant();
+
+    /// <summary>The phase a list is filtered by, checked; null for all.</summary>
+    public static string? PhaseFilter(string? word) => string.IsNullOrWhiteSpace(word) ? null : word.Trim().ToLowerInvariant() switch
     {
-        "draft" => ClaimStatus.Draft,
-        "submitted" => ClaimStatus.Submitted,
-        "approved" => ClaimStatus.Approved,
-        "rejected" => ClaimStatus.Rejected,
-        _ => throw new DomainException("The status is draft, submitted, approved or rejected.")
+        var w and ("draft" or "submitted" or "approved" or "rejected" or "posted" or "paid") => w,
+        _ => throw new DomainException("The status is draft, submitted, rejected, approved, posted or paid.")
     };
 }
 
@@ -29,16 +32,24 @@ public sealed record ClaimLineDto(int Number, DateOnly Date, string CategoryCode
     public static ClaimLineDto Of(ClaimLine l) => new(l.Number, l.Date, l.CategoryCode, l.Description, l.Amount, l.VatAmount, l.ReceiptRef);
 }
 
+/// <param name="Status">The phase: draft, submitted, rejected, approved, posted (booked in Finance) or paid.</param>
 public sealed record ClaimSummaryDto(int Id, string Number, string CompanyCode, string EmployeeNumber, string EmployeeName, string Purpose, string Status, string Currency, decimal Total, int Lines, DateTimeOffset CreatedAt);
 
-/// <summary>A claim with its lines. <c>CanBeDecidedByMe</c> is false for the person who submitted it.</summary>
+/// <summary>
+/// A claim with its lines. <c>Status</c> is the phase (see the summary); <c>CanBeDecidedByMe</c> is false for the person who submitted it. <c>LedgerStatus</c> and
+/// <c>PaymentStatus</c> are none, pending, posted or rejected, with Finance's entry number or the reason it refused.
+/// </summary>
 public sealed record ClaimDto(
     int Id, string Number, string CompanyCode, string EmployeeNumber, string EmployeeName, string Purpose, string Status, string Currency, decimal Total, IReadOnlyList<ClaimLineDto> Lines,
-    DateTimeOffset CreatedAt, string? CreatedBy, DateTimeOffset? SubmittedAt, string? SubmittedBy, DateTimeOffset? DecidedAt, string? DecidedBy, string? RejectedReason, bool CanBeDecidedByMe, int Version)
+    DateTimeOffset CreatedAt, string? CreatedBy, DateTimeOffset? SubmittedAt, string? SubmittedBy, DateTimeOffset? DecidedAt, string? DecidedBy, string? RejectedReason, bool CanBeDecidedByMe, int Version,
+    string LedgerStatus = "none", string? LedgerEntry = null, string? LedgerCode = null, string? LedgerReason = null,
+    string PaymentStatus = "none", string? PaymentEntry = null, string? PaymentCode = null, string? PaymentReason = null, DateOnly? PaidOn = null, string? PaidFrom = null, string? PaymentReference = null, string? PaidBy = null)
 {
-    internal static ClaimDto Of(ExpenseClaim c, string employeeName, string? me) => new(c.Id, ClaimWords.Number(c.Id), c.CompanyCode, c.EmployeeNumber, employeeName, c.Purpose, ClaimWords.Name(c.Status),
+    internal static ClaimDto Of(ExpenseClaim c, string employeeName, string? me) => new(c.Id, ClaimWords.Number(c.Id), c.CompanyCode, c.EmployeeNumber, employeeName, c.Purpose, ClaimWords.Phase(c),
         c.Currency, c.Total, [.. c.Lines.OrderBy(l => l.Number).Select(ClaimLineDto.Of)], c.CreatedAt, c.CreatedBy, c.SubmittedAt, c.SubmittedBy, c.DecidedAt, c.DecidedBy, c.RejectedReason,
-        c.Status == ClaimStatus.Submitted && (me is null || me != c.SubmittedBy), c.Version);
+        c.Status == ClaimStatus.Submitted && (me is null || me != c.SubmittedBy), c.Version,
+        ClaimWords.Name(c.LedgerStatus), c.LedgerEntry, c.LedgerCode, c.LedgerReason,
+        ClaimWords.Name(c.PaymentStatus), c.PaymentEntry, c.PaymentCode, c.PaymentReason, c.PaidOn, c.PaidFrom, c.PaymentReference, c.PaidBy);
 }
 
 public sealed record PagedClaimsDto(IReadOnlyList<ClaimSummaryDto> Items, int Total);
@@ -83,7 +94,7 @@ public sealed class ListClaimsHandler(IReadRepository<ExpenseClaim> claims, IRea
     {
         var company = await companies.FindAsync(query.Company, ct);
         if (!company.IsSuccess) return company.As<CompanyCopy, PagedClaimsDto>();
-        var status = ClaimWords.Status(query.Status);
+        var status = ClaimWords.PhaseFilter(query.Status);
         var employee = string.IsNullOrWhiteSpace(query.Employee) ? null : query.Employee.Trim().ToUpperInvariant();
         var mine = query.Mine ? access.UserId ?? "" : null;
         var skip = Math.Max(0, query.Skip);
@@ -92,7 +103,7 @@ public sealed class ListClaimsHandler(IReadRepository<ExpenseClaim> claims, IRea
         var page = await claims.ListAsync(new ClaimsOfCompanySpec(company.Value.Code, status, employee, mine, skip, take), ct);
         var names = (await employees.ListAsync(new EmployeeCopiesSpec(company.Value.Code, null, 10_000), ct)).ToDictionary(e => e.Number);
         return new PagedClaimsDto([.. page.Select(c => new ClaimSummaryDto(c.Id, ClaimWords.Number(c.Id), c.CompanyCode, c.EmployeeNumber,
-            ClaimNames.Employee(names.GetValueOrDefault(c.EmployeeNumber), c.EmployeeNumber), c.Purpose, ClaimWords.Name(c.Status), c.Currency, c.Total, c.Lines.Count, c.CreatedAt))], total);
+            ClaimNames.Employee(names.GetValueOrDefault(c.EmployeeNumber), c.EmployeeNumber), c.Purpose, ClaimWords.Phase(c), c.Currency, c.Total, c.Lines.Count, c.CreatedAt))], total);
     }
 }
 

@@ -2,7 +2,7 @@
 
 Expenses for the ModularBlazor ERP: expense claims and petty cash, booked through Finance. See `erp-architecture-plan.md`, phase 12 (slices X0 to X5).
 
-**Status: X1 (module version 0.2.0).** Expense categories and claims. X0 gave the module, the company copy from MasterData and the employee copy from HR (`erp-hr.employee-changed.v1`).
+**Status: X2 (module version 0.3.0).** Expense categories and claims, booked and paid through Finance. X0 gave the module, the company copy from MasterData and the employee copy from HR (`erp-hr.employee-changed.v1`).
 
 ### X1: categories and claims
 
@@ -12,15 +12,32 @@ Expenses for the ModularBlazor ERP: expense claims and petty cash, booked throug
 - **API** (`/api/erp-expenses`): `categories/{company}`, `claims/{company}` (filter by status, employee, `mine`; paged), `claims/{company}/{id}` and its moves `submit`, `approve`, `reject`, `reopen`, `employees/{company}`.
 - **Permissions:** `erp-expenses.read`, `categories.write`, `claims.read`, `claims.write`, `claims.approve`, `export` (X4).
 - **Screens** (menu *Expenses*): *Expense claims* and *Expense categories*, each a MudTail data table; the forms use plain inputs because MudTail has no form components yet.
-- **Not yet:** payment and the entry in Finance (X2), petty cash (X3), reports (X4), approval limits by amount (an owner step).
+- **Not yet:** petty cash (X3), reports (X4), approval limits by amount (an owner step).
+
+### X2: booking and payment through Finance
+
+- **Send to Finance** (permission `claims.post`) on an approved claim publishes `erp-expenses.posting-requested.v1`, document type `expense-claim`, document id `HQ:42`, dated the day of approval. The module sends amounts by role, never accounts. Finance answers `entry-posted` or `posting-rejected`; the claim shows the entry number or the reason, and a refused claim is sent again (the send number goes up, an answer to an older send is ignored).
+- **Pay** (permission `claims.pay`) on a claim Finance has booked: the day (not before approval, not in the future), where from (`cash` or `bank`) and a reference. It publishes document type `expense-payment` the same way; a refused payment is sent again. A claim is *paid* when Finance books the payment.
+- **Status words** in lists: draft, submitted, rejected, approved (not yet booked), posted (booked in Finance), paid.
+- **Roles the accountant must set in Finance** (a posting rule per document type and role gives the account and the side):
+
+| Document type | Role | Amount | Normal side |
+| --- | --- | --- | --- |
+| `expense-claim` | `expense-{category code, lower case}` (one per category used) | the category's lines, less the VAT when the category's VAT is reclaimed | debit |
+| `expense-claim` | `input-vat` | the VAT of categories whose VAT is reclaimed | debit |
+| `expense-claim` | `employee-payable` | the whole claim | credit |
+| `expense-payment` | `employee-payable` | the whole claim | debit |
+| `expense-payment` | `payment-cash` or `payment-bank` | the whole claim | credit |
+
+  Without a rule Finance refuses the request with the reason, and the claim can be sent again after the rule is added.
 
 ## Plan
 
 | Slice | Delivers |
 | --- | --- |
 | X0 **Done (pushed `ec7ab1f`)** | This repo: the module, company and employee copies, permissions, an empty page; added to the Suite as the twelfth module |
-| X1 **Built (local)** | Expense categories and claims: draft, lines, submit, approve or reject by a second person |
-| X2 | Payment and posting through Finance (document types `expense-claim`, `expense-payment`; roles, never accounts) |
+| X1 **Done (pushed `0af76ae`)** | Expense categories and claims: draft, lines, submit, approve or reject by a second person |
+| X2 **Built (local)** | Payment and posting through Finance (document types `expense-claim`, `expense-payment`; roles, never accounts) |
 | X3 | Petty cash floats: custodian, limit, vouchers, replenish, count (`petty-cash-expense`, `petty-cash-replenish`) |
 | X4 | Reports and Excel; an event for Reporting's dashboard |
 | X5 | Run in the Suite against the ledger; replay for a module added later |

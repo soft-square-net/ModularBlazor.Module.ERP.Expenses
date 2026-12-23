@@ -8,11 +8,11 @@ public sealed class PermissionsAndEvents
     public void ThePermissionsAreUnderThePrefixAndTheApprovalIsApartFromWriting()
     {
         ExpensesPermissions.All.Select(p => p.Name).ShouldBe(
-            ["erp-expenses.read", "erp-expenses.categories.write", "erp-expenses.claims.read", "erp-expenses.claims.write", "erp-expenses.claims.approve", "erp-expenses.export"]);
+            ["erp-expenses.read", "erp-expenses.categories.write", "erp-expenses.claims.read", "erp-expenses.claims.write", "erp-expenses.claims.approve", "erp-expenses.claims.post", "erp-expenses.claims.pay", "erp-expenses.export"]);
         ExpensesPermissions.All.ShouldAllBe(p => p.Name.StartsWith("erp-expenses."));
     }
 
     [Fact]
-    public void TheCompanyAndEmployeeEventsAreReadSoFar() =>
-        ExpensesEvents.Subscriptions.ShouldBe(["erp-masterdata.company-changed.v1", "erp-hr.employee-changed.v1"]);
+    public void TheCompanyEmployeeAndFinanceAnswerEventsAreRead() =>
+        ExpensesEvents.Subscriptions.ShouldBe(["erp-masterdata.company-changed.v1", "erp-hr.employee-changed.v1", "erp-finance.entry-posted.v1", "erp-finance.posting-rejected.v1"]);
 }

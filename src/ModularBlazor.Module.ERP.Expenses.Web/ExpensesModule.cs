@@ -7,9 +7,9 @@ namespace ModularBlazor.Module.ERP.Expenses.Web;
 
 public sealed class ExpensesModule : IRuntimeModule
 {
-    public ModuleManifest Manifest { get; } = new("erp-expenses", "Expenses", "0.2.0", "erp-expenses")
+    public ModuleManifest Manifest { get; } = new("erp-expenses", "Expenses", "0.3.0", "erp-expenses")
     {
-        Description = "ERP expenses: expense claims and petty cash, booked through Finance. Slice X1 has expense categories and claims (draft, submit, approve or reject by a second person).",
+        Description = "ERP expenses: expense claims and petty cash, booked through Finance. Expense categories and claims (draft, submit, approve or reject by a second person), sent to Finance to be booked and paid (X2).",
         DefaultSettings = new Dictionary<string, string?> { ["Expenses:ApiBaseUrl"] = "" },
         Permissions = ExpensesPermissions.All,
         Subscriptions = ExpensesEvents.Subscriptions
