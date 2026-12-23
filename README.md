@@ -98,6 +98,6 @@ The module was run in the Suite playground (claim, second-person approval, send 
 
 Owner notes:
 
-- **The employee copy fills from HR's `employee-changed` event, and HR has no replay.** In a company whose employees existed before Expenses was added, the list stays empty until each employee is saved again in HR (or HR gets a replay endpoint). Re-saving the employee is enough.
+- **The employee copy fills from HR's `employee-changed` event.** In a company whose employees existed before Expenses was added, the list stays empty until HR sends them again: run HR's replay (`POST /api/erp-hr/employees/{company}/replay`, permission `erp-hr.replay`).
 - The claim card shows who wrote, submitted and decided as a user id, not a name (names live in Identity; no module here reads them). Left as is.
 - The posting rules (Finance, per document type and role) must exist before the first claim is sent: see the table above.
