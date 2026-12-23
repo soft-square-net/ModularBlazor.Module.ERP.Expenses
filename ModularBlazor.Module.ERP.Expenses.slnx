@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ModularBlazor.Module.ERP.Expenses.Core/ModularBlazor.Module.ERP.Expenses.Core.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.Expenses.UseCases/ModularBlazor.Module.ERP.Expenses.UseCases.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.Expenses.Infrastructure/ModularBlazor.Module.ERP.Expenses.Infrastructure.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.Expenses.Web/ModularBlazor.Module.ERP.Expenses.Web.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.Expenses.Client/ModularBlazor.Module.ERP.Expenses.Client.csproj" />
+    <Project Path="src/ModularBlazor.Module.ERP.Expenses.Admin/ModularBlazor.Module.ERP.Expenses.Admin.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ModularBlazor.Module.ERP.Expenses.UnitTests/ModularBlazor.Module.ERP.Expenses.UnitTests.csproj" />
+    <Project Path="tests/ModularBlazor.Module.ERP.Expenses.IntegrationTests/ModularBlazor.Module.ERP.Expenses.IntegrationTests.csproj" />
+    <Project Path="tests/ModularBlazor.Module.ERP.Expenses.Admin.Tests/ModularBlazor.Module.ERP.Expenses.Admin.Tests.csproj" />
+  </Folder>
+</Solution>
