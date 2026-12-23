@@ -2,8 +2,8 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Expenses",
-    "description": "ERP expenses: expense claims and petty cash, booked through Finance. Slice X1 has expense categories and claims (draft, submit, approve or reject by a second person).",
-    "version": "0.2.0"
+    "description": "ERP expenses: expense claims and petty cash, booked through Finance. Expense categories and claims (draft, submit, approve or reject by a second person), sent to Finance to be booked and paid (X2).",
+    "version": "0.3.0"
   },
   "servers": [
     {
@@ -684,6 +684,363 @@
         }
       }
     },
+    "/api/erp-expenses/petty/{company}": {
+      "get": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_ListFloats",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FloatSummaryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_CreateFloat",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFloat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloatDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-expenses/petty/{company}/{code}": {
+      "get": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_GetFloat",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloatDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_UpdateFloat",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FloatEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloatDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-expenses/petty/{company}/{code}/spend": {
+      "post": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_SpendFromFloat",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpendBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloatDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-expenses/petty/{company}/{code}/count": {
+      "post": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_CountFloat",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloatDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-expenses/petty/{company}/{code}/replenish": {
+      "post": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_ReplenishFloat",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplenishBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloatDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-expenses/petty/{company}/{code}/vouchers/{number}/resend": {
+      "post": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_ResendVoucher",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloatDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-expenses/employees/{company}": {
       "get": {
         "tags": [
@@ -1202,6 +1559,39 @@
           }
         }
       },
+      "CountBody": {
+        "required": [
+          "version",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/CountInput"
+          }
+        }
+      },
+      "CountInput": {
+        "required": [
+          "counted",
+          "date"
+        ],
+        "type": "object",
+        "properties": {
+          "counted": {
+            "type": "number",
+            "format": "double"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
       "DashboardDto": {
         "required": [
           "companyCode",
@@ -1267,6 +1657,179 @@
           }
         }
       },
+      "FloatDto": {
+        "required": [
+          "companyCode",
+          "code",
+          "nameEn",
+          "nameAr",
+          "custodianNumber",
+          "custodianName",
+          "currency",
+          "limit",
+          "balance",
+          "isActive",
+          "version",
+          "voucherCount",
+          "vouchers"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "custodianNumber": {
+            "type": "string"
+          },
+          "custodianName": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "number",
+            "format": "double"
+          },
+          "balance": {
+            "type": "number",
+            "format": "double"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "voucherCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vouchers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VoucherDto"
+            }
+          }
+        }
+      },
+      "FloatEdit": {
+        "required": [
+          "version",
+          "input",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/FloatInput"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FloatInput": {
+        "required": [
+          "nameEn",
+          "nameAr",
+          "custodianNumber",
+          "limit"
+        ],
+        "type": "object",
+        "properties": {
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "custodianNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "limit": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FloatSummaryDto": {
+        "required": [
+          "companyCode",
+          "code",
+          "nameEn",
+          "nameAr",
+          "custodianNumber",
+          "custodianName",
+          "currency",
+          "limit",
+          "balance",
+          "isActive",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "custodianNumber": {
+            "type": "string"
+          },
+          "custodianName": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "number",
+            "format": "double"
+          },
+          "balance": {
+            "type": "number",
+            "format": "double"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "NewCategory": {
         "required": [
           "code",
@@ -1294,6 +1857,21 @@
           },
           "input": {
             "$ref": "#/components/schemas/ClaimInput"
+          }
+        }
+      },
+      "NewFloat": {
+        "required": [
+          "code",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "input": {
+            "$ref": "#/components/schemas/FloatInput"
           }
         }
       },
@@ -1366,6 +1944,115 @@
           }
         }
       },
+      "ReplenishBody": {
+        "required": [
+          "version",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/ReplenishInput"
+          }
+        }
+      },
+      "ReplenishInput": {
+        "required": [
+          "amount",
+          "date",
+          "paidFrom",
+          "reference"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "paidFrom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SpendBody": {
+        "required": [
+          "version",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/SpendInput"
+          }
+        }
+      },
+      "SpendInput": {
+        "required": [
+          "date",
+          "categoryCode",
+          "description",
+          "amount",
+          "vatAmount",
+          "receiptRef"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "categoryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "vatAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "receiptRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "VersionBody": {
         "required": [
           "version"
@@ -1375,6 +2062,131 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "VoucherDto": {
+        "required": [
+          "number",
+          "text",
+          "kind",
+          "date",
+          "amount",
+          "effect",
+          "balanceAfter",
+          "categoryCode",
+          "description",
+          "vatAmount",
+          "receiptRef",
+          "paidFrom",
+          "reference",
+          "counted",
+          "ledgerStatus",
+          "ledgerEntry",
+          "ledgerCode",
+          "ledgerReason",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "text": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "effect": {
+            "type": "number",
+            "format": "double"
+          },
+          "balanceAfter": {
+            "type": "number",
+            "format": "double"
+          },
+          "categoryCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vatAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "receiptRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paidFrom": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "counted": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "ledgerStatus": {
+            "type": "string"
+          },
+          "ledgerEntry": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ledgerCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ledgerReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

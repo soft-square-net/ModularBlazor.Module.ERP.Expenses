@@ -5,6 +5,7 @@ using ModularBlazor.Module.ERP.Expenses.Core.CategoryAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.ClaimAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.EmployeeAggregate;
+using ModularBlazor.Module.ERP.Expenses.Core.PettyCashAggregate;
 
 namespace ModularBlazor.Module.ERP.Expenses.Infrastructure.Data.Config;
 
@@ -92,5 +93,47 @@ public sealed class ExpenseClaimConfiguration : IEntityTypeConfiguration<Expense
             line.HasIndex("ClaimId", nameof(ClaimLine.Number)).IsUnique();
         });
         claim.Navigation(c => c.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class PettyCashFloatConfiguration : IEntityTypeConfiguration<PettyCashFloat>
+{
+    public void Configure(EntityTypeBuilder<PettyCashFloat> petty)
+    {
+        petty.ToTable("petty_cash_floats");
+        petty.Property(f => f.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        petty.Property(f => f.Code).HasMaxLength(Rules.CodeMaxLength);
+        petty.Property(f => f.NameEn).HasMaxLength(Rules.NameMaxLength);
+        petty.Property(f => f.NameAr).HasMaxLength(Rules.NameMaxLength);
+        petty.Property(f => f.CustodianNumber).HasMaxLength(20);
+        petty.Property(f => f.Currency).HasMaxLength(3);
+        petty.Property(f => f.Limit).HasPrecision(18, 2);
+        petty.Property(f => f.Balance).HasPrecision(18, 2);
+        petty.Property(f => f.Version).IsConcurrencyToken();
+        petty.HasIndex(f => new { f.TenantId, f.CompanyCode, f.Code }).IsUnique();
+        petty.OwnsMany(f => f.Vouchers, v =>
+        {
+            v.ToTable("petty_cash_vouchers");
+            v.WithOwner().HasForeignKey("FloatId");
+            v.HasKey(x => x.Id);
+            v.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            v.Property(x => x.Amount).HasPrecision(18, 2);
+            v.Property(x => x.Effect).HasPrecision(18, 2);
+            v.Property(x => x.BalanceAfter).HasPrecision(18, 2);
+            v.Property(x => x.VatAmount).HasPrecision(18, 2);
+            v.Property(x => x.Counted).HasPrecision(18, 2);
+            v.Property(x => x.CategoryCode).HasMaxLength(Rules.CodeMaxLength);
+            v.Property(x => x.Description).HasMaxLength(Rules.DescriptionMaxLength);
+            v.Property(x => x.ReceiptRef).HasMaxLength(Rules.ReceiptMaxLength);
+            v.Property(x => x.PaidFrom).HasMaxLength(10);
+            v.Property(x => x.Reference).HasMaxLength(Rules.ReceiptMaxLength);
+            v.Property(x => x.LedgerStatus).HasConversion<string>().HasMaxLength(20);
+            v.Property(x => x.LedgerEntry).HasMaxLength(50);
+            v.Property(x => x.LedgerCode).HasMaxLength(50);
+            v.Property(x => x.LedgerReason).HasMaxLength(Rules.ReasonMaxLength);
+            v.Property(x => x.CreatedBy).HasMaxLength(100);
+            v.HasIndex("FloatId", nameof(PettyCashVoucher.Number)).IsUnique();
+        });
+        petty.Navigation(f => f.Vouchers).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

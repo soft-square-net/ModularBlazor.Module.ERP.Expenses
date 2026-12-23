@@ -9,6 +9,10 @@ public static class ExpensesPermissions
     public const string ClaimsApprove = "erp-expenses.claims.approve";
     public const string ClaimsPost = "erp-expenses.claims.post";
     public const string ClaimsPay = "erp-expenses.claims.pay";
+    public const string PettyRead = "erp-expenses.petty.read";
+    public const string PettyWrite = "erp-expenses.petty.write";
+    public const string PettySpend = "erp-expenses.petty.spend";
+    public const string PettyReplenish = "erp-expenses.petty.replenish";
 
     /// <summary>Declared from X0 so grants can be given early; nothing uses it until X4.</summary>
     public const string Export = "erp-expenses.export";
@@ -22,6 +26,10 @@ public static class ExpensesPermissions
         new(ClaimsApprove, "Approve or reject a submitted claim (not the person who submitted it)"),
         new(ClaimsPost, "Send an approved claim to Finance to be booked"),
         new(ClaimsPay, "Record the payment of a booked claim to the employee and send it to Finance"),
+        new(PettyRead, "View petty cash floats and their vouchers"),
+        new(PettyWrite, "Add and change petty cash floats: custodian and limit"),
+        new(PettySpend, "Record spending out of a float and the count of its cash"),
+        new(PettyReplenish, "Put money into a float and send a refused voucher to Finance again"),
         new(Export, "Download expense reports as Excel files (nothing offers it before X4)")
     ];
 }

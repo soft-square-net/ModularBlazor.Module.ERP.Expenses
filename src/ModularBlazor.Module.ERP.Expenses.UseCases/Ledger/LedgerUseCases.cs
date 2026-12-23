@@ -2,6 +2,7 @@ using soft.square.net.WebApi.Contracts.Messaging;
 using ModularBlazor.Module.ERP.Expenses.Core.CategoryAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.ClaimAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.EmployeeAggregate;
+using ModularBlazor.Module.ERP.Expenses.Core.PettyCashAggregate;
 using ModularBlazor.Module.ERP.Expenses.UseCases.Claims;
 
 namespace ModularBlazor.Module.ERP.Expenses.UseCases.Ledger;
@@ -38,6 +39,55 @@ public static class LedgerRequests
     public const string PaymentType = "expense-payment";
     public const string PayableRole = "employee-payable";
     public const string VatRole = "input-vat";
+
+    public const string PettyExpenseType = "petty-cash-expense";
+    public const string PettyReplenishType = "petty-cash-replenish";
+    public const string PettyCountType = "petty-cash-count";
+    public const string FloatRole = "petty-cash-float";
+    public const string DifferenceRole = "petty-cash-difference";
+
+    public static bool IsPettyCash(string? documentType) => documentType is PettyExpenseType or PettyReplenishType or PettyCountType;
+
+    public static string IdOf(PettyCashFloat petty, PettyCashVoucher voucher) => $"{petty.CompanyCode}:{petty.Code}:{voucher.Number}";
+
+    public static string TypeOf(PettyCashVoucher voucher) => voucher.Kind switch
+    {
+        VoucherKind.Spend => PettyExpenseType,
+        VoucherKind.Replenish => PettyReplenishType,
+        _ => PettyCountType
+    };
+
+    /// <summary>
+    /// A voucher as amounts by role. A spend is the expense (less reclaimed VAT), the VAT and the float's credit; a replenishment is the float and where the money came from; a count's
+    /// difference is signed (over is positive, short is negative) and the same on both roles, so a short count takes the other side of each rule.
+    /// </summary>
+    public static IReadOnlyList<PostingLine> VoucherLines(PettyCashVoucher voucher, IReadOnlyCollection<ExpenseCategory> categories)
+    {
+        switch (voucher.Kind)
+        {
+            case VoucherKind.Spend:
+                var reclaimed = categories.FirstOrDefault(c => c.Code == voucher.CategoryCode)?.VatReclaimable == true;
+                var vat = reclaimed ? voucher.VatAmount : 0m;
+                var lines = new List<PostingLine> { new(ExpenseRole(voucher.CategoryCode ?? ""), voucher.Amount - vat) };
+                if (vat != 0) lines.Add(new PostingLine(VatRole, vat));
+                lines.Add(new PostingLine(FloatRole, voucher.Amount));
+                return lines;
+            case VoucherKind.Replenish:
+                return [new(FloatRole, voucher.Amount), new(SourceRole(voucher.PaidFrom ?? "cash"), voucher.Amount)];
+            default:
+                return [new(FloatRole, voucher.Effect), new(DifferenceRole, voucher.Effect)];
+        }
+    }
+
+    /// <summary>Publishes a voucher's request at its current send number; nothing for a count that found no difference.</summary>
+    public static void Send(IIntegrationEvents events, PettyCashFloat petty, PettyCashVoucher voucher, IReadOnlyCollection<ExpenseCategory> categories)
+    {
+        if (voucher.Amount == 0) return;
+        events.Publish(ExpensesEvents.PostingRequested,
+            new PostingRequested(new DocumentRef(SourceModule, TypeOf(voucher), IdOf(petty, voucher), voucher.LedgerAttempt), petty.CompanyCode, voucher.Date, petty.Currency,
+                VoucherLines(voucher, categories), $"Petty cash {petty.NumberOf(voucher)}"),
+            $"{TypeOf(voucher)}:{IdOf(petty, voucher)}");
+    }
 
     public static string IdOf(ExpenseClaim claim) => $"{claim.CompanyCode}:{claim.Id}";
 
@@ -128,26 +178,38 @@ public sealed class PayClaimHandler(IRepository<ExpenseClaim> claims, IReadRepos
     }
 }
 
-/// <summary>Takes <c>erp-finance.entry-posted.v1</c>: the entry for a claim or its payment is written. The platform saves with the inbox row.</summary>
-public sealed class EntryPostedHandler(IRepository<ExpenseClaim> claims) : IIntegrationEventHandler
+/// <summary>Takes <c>erp-finance.entry-posted.v1</c>: the entry for a claim, its payment or a petty cash voucher is written. The platform saves with the inbox row.</summary>
+public sealed class EntryPostedHandler(IRepository<ExpenseClaim> claims, IRepository<PettyCashFloat> floats) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
         var answer = envelope.DataAs<EntryPosted>();
+        if (LedgerRequests.IsPettyCash(answer.Document?.DocumentType))
+        {
+            if (await LedgerAnswers.FindFloatAsync(floats, answer.Document, answer.CompanyCode, ct) is { } petty && LedgerAnswers.NumberOf(answer.Document!) is { } number)
+                petty.VoucherBooked(number, answer.Document!.Version, answer.EntryNumber);
+            return;
+        }
         if (await LedgerAnswers.FindAsync(claims, answer.Document, answer.CompanyCode, ct) is not { } claim) return;
-        if (answer.Document.DocumentType == LedgerRequests.ClaimType) claim.LedgerBooked(answer.Document.Version, answer.EntryNumber);
+        if (answer.Document!.DocumentType == LedgerRequests.ClaimType) claim.LedgerBooked(answer.Document.Version, answer.EntryNumber);
         else claim.PaymentBooked(answer.Document.Version, answer.EntryNumber);
     }
 }
 
-/// <summary>Takes <c>erp-finance.posting-rejected.v1</c>: Finance refused. The claim (or its payment) shows why and can be sent again.</summary>
-public sealed class PostingRejectedHandler(IRepository<ExpenseClaim> claims) : IIntegrationEventHandler
+/// <summary>Takes <c>erp-finance.posting-rejected.v1</c>: Finance refused. The claim, its payment or the voucher shows why and can be sent again.</summary>
+public sealed class PostingRejectedHandler(IRepository<ExpenseClaim> claims, IRepository<PettyCashFloat> floats) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
         var answer = envelope.DataAs<PostingRejected>();
+        if (LedgerRequests.IsPettyCash(answer.Document?.DocumentType))
+        {
+            if (await LedgerAnswers.FindFloatAsync(floats, answer.Document, answer.CompanyCode, ct) is { } petty && LedgerAnswers.NumberOf(answer.Document!) is { } number)
+                petty.VoucherRefused(number, answer.Document!.Version, answer.Code, answer.Reason);
+            return;
+        }
         if (await LedgerAnswers.FindAsync(claims, answer.Document, answer.CompanyCode, ct) is not { } claim) return;
-        if (answer.Document.DocumentType == LedgerRequests.ClaimType) claim.LedgerRefused(answer.Document.Version, answer.Code, answer.Reason);
+        if (answer.Document!.DocumentType == LedgerRequests.ClaimType) claim.LedgerRefused(answer.Document.Version, answer.Code, answer.Reason);
         else claim.PaymentRefused(answer.Document.Version, answer.Code, answer.Reason);
     }
 }
@@ -163,4 +225,15 @@ internal static class LedgerAnswers
         if (parts is not [var code, var number] || !int.TryParse(number, out var id) || !string.Equals(code, company.Trim(), StringComparison.OrdinalIgnoreCase)) return null;
         return await claims.FirstOrDefaultAsync(new Core.ClaimAggregate.ClaimByIdSpec(code.ToUpperInvariant(), id), ct);
     }
+
+    /// <summary>The float a voucher answer is about (document id company:float:number), or null for anything else.</summary>
+    public static async Task<PettyCashFloat?> FindFloatAsync(IRepository<PettyCashFloat> floats, DocumentRef? reference, string? company, CancellationToken ct)
+    {
+        if (reference is null || reference.SourceModule != LedgerRequests.SourceModule || string.IsNullOrWhiteSpace(company)) return null;
+        var parts = reference.DocumentId?.Split(':');
+        if (parts is not [var code, var floatCode, _] || !string.Equals(code, company.Trim(), StringComparison.OrdinalIgnoreCase)) return null;
+        return await floats.FirstOrDefaultAsync(new FloatByCodeSpec(code.ToUpperInvariant(), floatCode.ToUpperInvariant(), withVouchers: true), ct);
+    }
+
+    public static int? NumberOf(DocumentRef reference) => int.TryParse(reference.DocumentId?.Split(':')[^1], out var n) ? n : null;
 }

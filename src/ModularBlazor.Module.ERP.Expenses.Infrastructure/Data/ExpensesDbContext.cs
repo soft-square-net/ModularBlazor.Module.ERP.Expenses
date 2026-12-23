@@ -6,6 +6,7 @@ using ModularBlazor.Module.ERP.Expenses.Core.CategoryAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.ClaimAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.EmployeeAggregate;
+using ModularBlazor.Module.ERP.Expenses.Core.PettyCashAggregate;
 
 namespace ModularBlazor.Module.ERP.Expenses.Infrastructure.Data;
 
@@ -25,6 +26,7 @@ public sealed class ExpensesDbContext(DbContextOptions<ExpensesDbContext> option
     public DbSet<EmployeeCopy> Employees => Set<EmployeeCopy>();
     public DbSet<ExpenseCategory> Categories => Set<ExpenseCategory>();
     public DbSet<ExpenseClaim> Claims => Set<ExpenseClaim>();
+    public DbSet<PettyCashFloat> Floats => Set<PettyCashFloat>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

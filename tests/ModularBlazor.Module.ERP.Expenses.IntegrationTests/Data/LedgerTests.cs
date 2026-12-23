@@ -9,6 +9,7 @@ using ModularBlazor.Module.ERP.Expenses.Core.CategoryAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.ClaimAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.EmployeeAggregate;
+using ModularBlazor.Module.ERP.Expenses.Core.PettyCashAggregate;
 using ModularBlazor.Module.ERP.Expenses.Infrastructure.Data;
 using ModularBlazor.Module.ERP.Expenses.UseCases;
 using ModularBlazor.Module.ERP.Expenses.UseCases.Claims;
@@ -76,9 +77,9 @@ public sealed class LedgerTests(PostgreSqlDatabase database) : IClassFixture<Pos
         var claim = await context.Claims.AsNoTracking().SingleAsync(Ct);
         var document = new DocumentRef(module, documentType, $"HQ:{claim.Id}", version);
         if (booked is not null)
-            await new EntryPostedHandler(Repo<ExpenseClaim>(context)).HandleAsync(Envelope(ExpensesEvents.EntryPosted, new EntryPosted(document, "HQ", booked, new DateOnly(2027, 3, 15))), Ct);
+            await new EntryPostedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context)).HandleAsync(Envelope(ExpensesEvents.EntryPosted, new EntryPosted(document, "HQ", booked, new DateOnly(2027, 3, 15))), Ct);
         else
-            await new PostingRejectedHandler(Repo<ExpenseClaim>(context)).HandleAsync(Envelope(ExpensesEvents.PostingRejected, new PostingRejected(document, "HQ", "no-rule", refusal!)), Ct);
+            await new PostingRejectedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context)).HandleAsync(Envelope(ExpensesEvents.PostingRejected, new PostingRejected(document, "HQ", "no-rule", refusal!)), Ct);
         await context.SaveChangesAsync(Ct);
     }
 

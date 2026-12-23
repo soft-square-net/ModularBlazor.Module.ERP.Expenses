@@ -46,10 +46,20 @@ public sealed class FakeApi : HttpMessageHandler
     public List<(string Method, string Path)> Calls { get; } = [];
 
     /// <summary>The paths a POST creates something at: answered 201, as the API does.</summary>
-    public HashSet<string> Created { get; } = ["/api/erp-expenses/claims/HQ", "/api/erp-expenses/categories/HQ"];
+    public HashSet<string> Created { get; } = ["/api/erp-expenses/claims/HQ", "/api/erp-expenses/categories/HQ", "/api/erp-expenses/petty/HQ"];
 
     /// <summary>The body of each call that had one, by "METHOD path".</summary>
     public Dictionary<string, string> Bodies { get; } = [];
+
+    /// <summary>A float of 1000 whose one voucher (a replenishment) is in the given ledger state.</summary>
+    public static string Float(decimal balance, string ledger) => $$"""
+        { "companyCode": "HQ", "code": "CASH-1", "nameEn": "Main safe", "nameAr": "الخزينة", "custodianNumber": "E-001", "custodianName": "Sara Ali / سارة علي",
+          "currency": "EGP", "limit": 1000.00, "balance": {{balance.ToString(System.Globalization.CultureInfo.InvariantCulture)}}, "isActive": true, "version": 3, "voucherCount": 1,
+          "vouchers": [ { "number": 1, "text": "CASH-1-0001", "kind": "replenish", "date": "2027-03-15", "amount": 600.00, "effect": 600.00, "balanceAfter": 600.00,
+                          "categoryCode": null, "description": null, "vatAmount": 0, "receiptRef": null, "paidFrom": "bank", "reference": null, "counted": null,
+                          "ledgerStatus": "{{ledger}}", "ledgerEntry": {{(ledger == "posted" ? "\"JE-1\"" : "null")}}, "ledgerCode": null, "ledgerReason": null,
+                          "createdBy": "carl", "createdAt": "2027-03-15T09:00:00+00:00" } ] }
+        """;
 
     public Dictionary<string, string> Answers { get; } = new()
     {
@@ -60,6 +70,15 @@ public sealed class FakeApi : HttpMessageHandler
             [ { "companyCode": "HQ", "code": "TRAVEL", "nameEn": "Travel", "nameAr": "سفر", "receiptRequired": false, "vatReclaimable": true, "isActive": true, "version": 0 },
               { "companyCode": "HQ", "code": "MEALS", "nameEn": "Meals", "nameAr": "وجبات", "receiptRequired": true, "vatReclaimable": false, "isActive": true, "version": 0 } ]
             """,
+        ["/api/erp-expenses/petty/HQ"] = """
+            [ { "companyCode": "HQ", "code": "CASH-1", "nameEn": "Main safe", "nameAr": "الخزينة", "custodianNumber": "E-001", "custodianName": "Sara Ali / سارة علي",
+                "currency": "EGP", "limit": 1000.00, "balance": 600.00, "isActive": true, "version": 3 } ]
+            """,
+        ["/api/erp-expenses/petty/HQ/CASH-1"] = Float(600m, "posted"),
+        ["POST /api/erp-expenses/petty/HQ/CASH-1/spend"] = Float(486m, "pending"),
+        ["POST /api/erp-expenses/petty/HQ/CASH-1/replenish"] = Float(1000m, "pending"),
+        ["POST /api/erp-expenses/petty/HQ/CASH-1/count"] = Float(590m, "pending"),
+        ["POST /api/erp-expenses/petty/HQ/CASH-1/vouchers/1/resend"] = Float(600m, "pending"),
         ["/api/erp-expenses/employees/HQ"] = """
             [ { "companyCode": "HQ", "number": "E-001", "nameEn": "Sara Ali", "nameAr": "سارة علي", "status": "active" },
               { "companyCode": "HQ", "number": "E-002", "nameEn": "Omar Hassan", "nameAr": "عمر حسن", "status": "left" } ]

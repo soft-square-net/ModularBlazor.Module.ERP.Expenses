@@ -2,7 +2,7 @@
 
 Expenses for the ModularBlazor ERP: expense claims and petty cash, booked through Finance. See `erp-architecture-plan.md`, phase 12 (slices X0 to X5).
 
-**Status: X2 (module version 0.3.0).** Expense categories and claims, booked and paid through Finance. X0 gave the module, the company copy from MasterData and the employee copy from HR (`erp-hr.employee-changed.v1`).
+**Status: X3 (module version 0.4.0).** Expense categories and claims, booked and paid through Finance, and petty cash floats. X0 gave the module, the company copy from MasterData and the employee copy from HR (`erp-hr.employee-changed.v1`).
 
 ### X1: categories and claims
 
@@ -12,7 +12,7 @@ Expenses for the ModularBlazor ERP: expense claims and petty cash, booked throug
 - **API** (`/api/erp-expenses`): `categories/{company}`, `claims/{company}` (filter by status, employee, `mine`; paged), `claims/{company}/{id}` and its moves `submit`, `approve`, `reject`, `reopen`, `employees/{company}`.
 - **Permissions:** `erp-expenses.read`, `categories.write`, `claims.read`, `claims.write`, `claims.approve`, `export` (X4).
 - **Screens** (menu *Expenses*): *Expense claims* and *Expense categories*, each a MudTail data table; the forms use plain inputs because MudTail has no form components yet.
-- **Not yet:** petty cash (X3), reports (X4), approval limits by amount (an owner step).
+- **Not yet:** reports (X4), approval limits by amount (an owner step).
 
 ### X2: booking and payment through Finance
 
@@ -38,7 +38,7 @@ Expenses for the ModularBlazor ERP: expense claims and petty cash, booked throug
 | X0 **Done (pushed `ec7ab1f`)** | This repo: the module, company and employee copies, permissions, an empty page; added to the Suite as the twelfth module |
 | X1 **Done (pushed `0af76ae`)** | Expense categories and claims: draft, lines, submit, approve or reject by a second person |
 | X2 **Built (local)** | Payment and posting through Finance (document types `expense-claim`, `expense-payment`; roles, never accounts) |
-| X3 | Petty cash floats: custodian, limit, vouchers, replenish, count (`petty-cash-expense`, `petty-cash-replenish`) |
+| X3 **Built (local)** | Petty cash floats: custodian, limit, vouchers, replenish, count (`petty-cash-expense`, `petty-cash-replenish`) |
 | X4 | Reports and Excel; an event for Reporting's dashboard |
 | X5 | Run in the Suite against the ledger; replay for a module added later |
 
@@ -57,3 +57,25 @@ dotnet run --project tests/ModularBlazor.Module.ERP.Expenses.UnitTests
 dotnet run --project tests/ModularBlazor.Module.ERP.Expenses.IntegrationTests   # needs Docker
 dotnet run --project tests/ModularBlazor.Module.ERP.Expenses.Admin.Tests
 ```
+
+### X3: petty cash floats
+
+- A **float** is cash kept by one custodian (an employee of the company, not one who has left) up to a **limit**. Its balance moves only by numbered **vouchers** (`CASH-1-0007`) that are never changed or deleted; a mistake is put right by the next voucher. A float is switched off only when empty.
+- **Spend** (`petty.spend`): date, active category, amount, VAT in the amount, receipt reference (required if the category says so). Never more than the balance, never in the future.
+- **Put money in** (`petty.replenish`): from `cash` or `bank`; an empty amount means up to the limit; never above the limit.
+- **Count** (`petty.spend`): the custodian enters the cash counted; the balance becomes that and the difference (over or short) is booked.
+- **Send again** (`petty.replenish`): a voucher Finance refused is sent again with the next send number; an older answer is ignored.
+- Permissions: `petty.read`, `petty.write` (floats and custodian), `petty.spend`, `petty.replenish`.
+- **Roles the accountant must set in Finance** (document id `HQ:CASH-1:7`, dated the voucher's day):
+
+| Document type | Role | Amount | Normal side |
+| --- | --- | --- | --- |
+| `petty-cash-expense` | `expense-{category code}` | the spend, less the VAT when the category's VAT is reclaimed | debit |
+| `petty-cash-expense` | `input-vat` | the reclaimed VAT | debit |
+| `petty-cash-expense` | `petty-cash-float` | the spend | credit |
+| `petty-cash-replenish` | `petty-cash-float` | the money put in | debit |
+| `petty-cash-replenish` | `payment-cash` or `payment-bank` | the money put in | credit |
+| `petty-cash-count` | `petty-cash-float` | the difference, negative when short | debit |
+| `petty-cash-count` | `petty-cash-difference` | the same difference | credit |
+
+  A short count is negative, so each rule takes the other side: the float is credited and the difference account debited. A count that finds no difference books nothing.

@@ -8,7 +8,7 @@ public sealed class PermissionsAndEvents
     public void ThePermissionsAreUnderThePrefixAndTheApprovalIsApartFromWriting()
     {
         ExpensesPermissions.All.Select(p => p.Name).ShouldBe(
-            ["erp-expenses.read", "erp-expenses.categories.write", "erp-expenses.claims.read", "erp-expenses.claims.write", "erp-expenses.claims.approve", "erp-expenses.claims.post", "erp-expenses.claims.pay", "erp-expenses.export"]);
+            ["erp-expenses.read", "erp-expenses.categories.write", "erp-expenses.claims.read", "erp-expenses.claims.write", "erp-expenses.claims.approve", "erp-expenses.claims.post", "erp-expenses.claims.pay", "erp-expenses.petty.read", "erp-expenses.petty.write", "erp-expenses.petty.spend", "erp-expenses.petty.replenish", "erp-expenses.export"]);
         ExpensesPermissions.All.ShouldAllBe(p => p.Name.StartsWith("erp-expenses."));
     }
 
