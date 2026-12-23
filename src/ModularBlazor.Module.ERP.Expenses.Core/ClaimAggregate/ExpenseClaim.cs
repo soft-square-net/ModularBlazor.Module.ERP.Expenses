@@ -292,3 +292,21 @@ public sealed class ClaimsOfCompanySpec : Specification<ExpenseClaim>
         Query.Include(c => c.Lines).OrderByDescending(c => c.Id).Skip(skip.Value).Take(take ?? 50).AsNoTracking();
     }
 }
+
+/// <summary>The approved claims of a company decided in a year (UTC), with their lines: what the reports add up.</summary>
+public sealed class ApprovedClaimsOfYearSpec : Specification<ExpenseClaim>
+{
+    public ApprovedClaimsOfYearSpec(string company, int year)
+    {
+        var from = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var to = from.AddYears(1);
+        Query.Where(c => c.CompanyCode == company && c.Status == ClaimStatus.Approved && c.DecidedAt >= from && c.DecidedAt < to).Include(c => c.Lines).AsNoTracking();
+    }
+}
+
+/// <summary>Claims Finance booked, with their lines, a page at a time (for a replay).</summary>
+public sealed class BookedClaimsOfCompanySpec : Specification<ExpenseClaim>
+{
+    public BookedClaimsOfCompanySpec(string company, int skip, int take) =>
+        Query.Where(c => c.CompanyCode == company && c.LedgerStatus == LedgerStatus.Posted).OrderBy(c => c.Id).Include(c => c.Lines).Skip(skip).Take(take).AsNoTracking();
+}

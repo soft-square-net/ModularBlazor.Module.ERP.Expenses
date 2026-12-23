@@ -2,7 +2,7 @@
 
 Expenses for the ModularBlazor ERP: expense claims and petty cash, booked through Finance. See `erp-architecture-plan.md`, phase 12 (slices X0 to X5).
 
-**Status: X3 (module version 0.4.0).** Expense categories and claims, booked and paid through Finance, and petty cash floats. X0 gave the module, the company copy from MasterData and the employee copy from HR (`erp-hr.employee-changed.v1`).
+**Status: X4 (module version 0.5.0).** Expense categories and claims, booked and paid through Finance, petty cash floats, and reports. X0 gave the module, the company copy from MasterData and the employee copy from HR (`erp-hr.employee-changed.v1`).
 
 ### X1: categories and claims
 
@@ -12,7 +12,7 @@ Expenses for the ModularBlazor ERP: expense claims and petty cash, booked throug
 - **API** (`/api/erp-expenses`): `categories/{company}`, `claims/{company}` (filter by status, employee, `mine`; paged), `claims/{company}/{id}` and its moves `submit`, `approve`, `reject`, `reopen`, `employees/{company}`.
 - **Permissions:** `erp-expenses.read`, `categories.write`, `claims.read`, `claims.write`, `claims.approve`, `export` (X4).
 - **Screens** (menu *Expenses*): *Expense claims* and *Expense categories*, each a MudTail data table; the forms use plain inputs because MudTail has no form components yet.
-- **Not yet:** reports (X4), approval limits by amount (an owner step).
+- **Not yet:** approval limits by amount (an owner step).
 
 ### X2: booking and payment through Finance
 
@@ -79,3 +79,11 @@ dotnet run --project tests/ModularBlazor.Module.ERP.Expenses.Admin.Tests
 | `petty-cash-count` | `petty-cash-difference` | the same difference | credit |
 
   A short count is negative, so each rule takes the other side: the float is credited and the difference account debited. A count that finds no difference books nothing.
+
+### X4: reports, Excel and Reporting's tile
+
+- **Spending by category and month** (`claims.read`; page *Expense reports*): approved claims of a year by the month they were approved, per category (line amounts, VAT included), plus a table per employee. A claim counts from its approval, whether or not Finance has booked it.
+- **Petty cash balances** (`petty.read`): every float with custodian, limit, balance, date of the last count and how many vouchers Finance has not booked (waiting or refused).
+- **Excel** (`erp-expenses.export`): each report downloads as a workbook (spending has two sheets: by category and month, by employee), in English or Arabic by the user's language. `GET /api/erp-expenses/reports/{company}/spending[/export]?year=` and `/floats[/export]`.
+- **`erp-expenses.claim-posted.v1`**: published when Finance books a claim (company, claim id and number, the claim's day, currency, entry number, send number as `Version`, total, and per category its total; never a line, a description or an employee). Reporting keeps it for its *Expenses* dashboard tile (needs `erp-expenses.claims.read` too). A repeated answer from Finance publishes nothing twice.
+- **Replay** (`erp-expenses.replay`): `POST /api/erp-expenses/reports/{company}/replay` sends the event again for every booked claim, for a Reporting that joined later; a copy that holds the version ignores it. Petty cash vouchers send no event for Reporting.

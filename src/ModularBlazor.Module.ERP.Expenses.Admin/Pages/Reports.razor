@@ -1,0 +1,132 @@
+@page "/erp-expenses/reports"
+@inherits ExpensesPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Spending of a year by category, month and employee, and the petty cash balances; each can be downloaded as an Excel file. *@
+
+<PageHeader Title="@L["Expense reports"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <label class="rp-field">@L["Company"]
+      <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    <form class="rp-toolbar" id="rp-period-form" @onsubmit="LoadAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Year"]<input id="rp-year" type="number" min="2000" max="2100" class="mud-input-slot" dir="ltr" @bind="_year" /></label>
+      <button type="submit" id="rp-show" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Show"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  @* Plain tables below: MudTail has no table component for figures with totals rows. *@
+  @if (_spending is { } s)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-spending-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Expenses in {0}", s.Year]</h2>
+      <p class="mud-typography mud-typography-body2 rp-muted">@L["Approved claims by the month they were approved, VAT included, in {0}. A claim counts whether or not Finance has booked it yet.", s.Currency]</p>
+      @if (s.Claims == 0)
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-spending-empty">@L["No approved claims in that year."]</p>
+      }
+      else
+      {
+        <table class="rp-table" id="rp-spending">
+          <thead><tr><th>@L["Month"]</th><th class="rp-num">@L["Claims"]</th>@foreach (var c in s.Categories) { <th class="rp-num">@c</th> }<th class="rp-num">@L["Total"]</th></tr></thead>
+          <tbody>
+            @foreach (var m in s.Months)
+            {
+              <tr data-month="@m.Month" class="@(m.Claims == 0 ? "rp-inactive" : "")"><td><bdi dir="ltr">@($"{s.Year}-{m.Month:00}")</bdi></td><td class="rp-num">@m.Claims</td>@foreach (var a in m.Amounts) { <td class="rp-num"><bdi dir="ltr">@Money(a)</bdi></td> }<td class="rp-num"><bdi dir="ltr">@Money(m.Total)</bdi></td></tr>
+            }
+          </tbody>
+          <tfoot><tr><th>@L["Total"]</th><th class="rp-num">@s.Claims</th>@foreach (var t in s.CategoryTotals) { <th class="rp-num"><bdi dir="ltr">@Money(t)</bdi></th> }<th class="rp-num"><bdi dir="ltr" id="rp-spending-total">@Money(s.Total)</bdi></th></tr></tfoot>
+        </table>
+        <table class="rp-table" id="rp-employees">
+          <thead><tr><th>@L["Employee"]</th><th>@L["Name"]</th><th class="rp-num">@L["Claims"]</th><th class="rp-num">@L["Total"]</th></tr></thead>
+          <tbody>
+            @foreach (var e in s.Employees)
+            {
+              <tr data-employee="@e.EmployeeNumber"><td>@e.EmployeeNumber</td><td>@e.EmployeeName</td><td class="rp-num">@e.Claims</td><td class="rp-num"><bdi dir="ltr">@Money(e.Total)</bdi></td></tr>
+            }
+          </tbody>
+        </table>
+        <ExportButton About="@($"spending-{s.CompanyCode}-{s.Year}")" Export="@((client, arabic) => client.ExportSpendingAsync(s.CompanyCode, s.Year, arabic))" />
+      }
+    </section>
+  }
+
+  @if (_floats is { } f)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-floats-report-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Petty cash floats"]</h2>
+      @if (f.Floats.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-floats-empty">@L["No petty cash floats yet."]</p>
+      }
+      else
+      {
+        <table class="rp-table" id="rp-floats-report">
+          <thead><tr><th>@L["Float"]</th><th>@L["Custodian"]</th><th class="rp-num">@L["Limit"]</th><th class="rp-num">@L["Balance"]</th><th>@L["Last count"]</th><th class="rp-num">@L["Vouchers not booked"]</th></tr></thead>
+          <tbody>
+            @foreach (var x in f.Floats)
+            {
+              <tr data-float="@x.Code" class="@(x.IsActive ? "" : "rp-inactive")"><td>@($"{x.Code} - {Name(x.NameEn, x.NameAr)}")</td><td>@x.CustodianName</td><td class="rp-num"><bdi dir="ltr">@Money(x.Limit)</bdi></td><td class="rp-num"><bdi dir="ltr">@Money(x.Balance)</bdi></td>
+                <td><bdi dir="ltr">@(x.LastCount?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "-")</bdi></td><td class="rp-num">@x.NotBooked</td></tr>
+            }
+          </tbody>
+          <tfoot><tr><th colspan="2">@L["Total"]</th><th class="rp-num"><bdi dir="ltr">@Money(f.Limit)</bdi></th><th class="rp-num"><bdi dir="ltr" id="rp-floats-balance">@Money(f.Balance)</bdi></th><th></th><th></th></tr></tfoot>
+        </table>
+        <ExportButton About="@($"floats-{f.CompanyCode}")" Export="@((client, arabic) => client.ExportFloatReportAsync(f.CompanyCode, arabic))" />
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private int _year = DateTime.Today.Year;
+  private SpendingReportDto? _spending;
+  private FloatReportDto? _floats;
+
+  private static string Money(double amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+    });
+    await LoadAsync();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      _spending = await Api.GetSpendingAsync(_company, _year);
+      _floats = await Api.GetFloatReportAsync(_company);
+    });
+  }
+}

@@ -126,5 +126,18 @@
   "Spending recorded; sent to Finance.": "سُجّل الصرف وأُرسل إلى المالية.",
   "Money put in; sent to Finance.": "أُضيف المال وأُرسل إلى المالية.",
   "Count recorded.": "سُجّل الجرد.",
-  "Sent to Finance again.": "أُعيد الإرسال إلى المالية."
+  "Sent to Finance again.": "أُعيد الإرسال إلى المالية.",
+  "Expense reports": "تقارير المصروفات",
+  "Year": "السنة",
+  "Show": "عرض",
+  "Expenses in {0}": "المصروفات في {0}",
+  "Approved claims by the month they were approved, VAT included, in {0}. A claim counts whether or not Finance has booked it yet.": "المطالبات المعتمدة حسب شهر الاعتماد، شاملة الضريبة، بعملة {0}. تُحسب المطالبة سواء سجّلتها المالية أم لا.",
+  "No approved claims in that year.": "لا توجد مطالبات معتمدة في هذه السنة.",
+  "Month": "الشهر",
+  "Claims": "المطالبات",
+  "Float": "العهدة",
+  "Last count": "آخر جرد",
+  "Vouchers not booked": "مستندات غير مسجلة",
+  "Export to Excel": "تصدير إلى Excel",
+  "Download {0}": "تنزيل {0}"
 }

@@ -79,6 +79,17 @@ public sealed class FakeApi : HttpMessageHandler
         ["POST /api/erp-expenses/petty/HQ/CASH-1/replenish"] = Float(1000m, "pending"),
         ["POST /api/erp-expenses/petty/HQ/CASH-1/count"] = Float(590m, "pending"),
         ["POST /api/erp-expenses/petty/HQ/CASH-1/vouchers/1/resend"] = Float(600m, "pending"),
+        ["/api/erp-expenses/reports/HQ/spending"] = """
+            { "companyCode": "HQ", "currency": "EGP", "year": 2027, "categories": ["MEALS", "TRAVEL"],
+              "months": [ { "month": 1, "claims": 1, "amounts": [40.00, 100.00], "total": 140.00 }, { "month": 2, "claims": 0, "amounts": [0, 0], "total": 0 } ],
+              "categoryTotals": [40.00, 100.00], "employees": [ { "employeeNumber": "E-001", "employeeName": "Sara Ali / سارة علي", "claims": 1, "total": 140.00 } ], "claims": 1, "total": 140.00 }
+            """,
+        ["/api/erp-expenses/reports/HQ/spending/export"] = """{ "fileName": "expenses-HQ-2027.xlsx", "content": "UEsDBA==" }""",
+        ["/api/erp-expenses/reports/HQ/floats"] = """
+            { "companyCode": "HQ", "currency": "EGP", "limit": 1000.00, "balance": 600.00,
+              "floats": [ { "code": "CASH-1", "nameEn": "Main safe", "nameAr": "الخزينة", "custodianNumber": "E-001", "custodianName": "Sara Ali / سارة علي", "limit": 1000.00, "balance": 600.00,
+                            "isActive": true, "lastCount": null, "notBooked": 2 } ] }
+            """,
         ["/api/erp-expenses/employees/HQ"] = """
             [ { "companyCode": "HQ", "number": "E-001", "nameEn": "Sara Ali", "nameAr": "سارة علي", "status": "active" },
               { "companyCode": "HQ", "number": "E-002", "nameEn": "Omar Hassan", "nameAr": "عمر حسن", "status": "left" } ]

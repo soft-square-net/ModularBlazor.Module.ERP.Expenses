@@ -2,8 +2,8 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Expenses",
-    "description": "ERP expenses: expense claims and petty cash, booked through Finance. Expense categories and claims (draft, submit, approve or reject by a second person), sent to Finance to be booked and paid (X2).",
-    "version": "0.3.0"
+    "description": "ERP expenses: expense claims and petty cash, booked through Finance. Expense categories and claims (draft, submit, approve or reject by a second person), sent to Finance to be booked and paid (X2), and petty cash floats with vouchers booked the same way (X3).",
+    "version": "0.4.0"
   },
   "servers": [
     {
@@ -1041,6 +1041,190 @@
         }
       }
     },
+    "/api/erp-expenses/reports/{company}/spending": {
+      "get": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_GetSpending",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendingReportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-expenses/reports/{company}/spending/export": {
+      "get": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_ExportSpending",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "arabic",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-expenses/reports/{company}/floats": {
+      "get": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_GetFloatReport",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloatReportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-expenses/reports/{company}/floats/export": {
+      "get": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_ExportFloatReport",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "arabic",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-expenses/reports/{company}/replay": {
+      "post": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "Expenses_Replay",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-expenses/employees/{company}": {
       "get": {
         "tags": [
@@ -1657,6 +1841,22 @@
           }
         }
       },
+      "ExportDto": {
+        "required": [
+          "fileName",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "FloatDto": {
         "required": [
           "companyCode",
@@ -1773,6 +1973,92 @@
           "limit": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "FloatReportDto": {
+        "required": [
+          "companyCode",
+          "currency",
+          "floats",
+          "limit",
+          "balance"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "floats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FloatReportRowDto"
+            }
+          },
+          "limit": {
+            "type": "number",
+            "format": "double"
+          },
+          "balance": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FloatReportRowDto": {
+        "required": [
+          "code",
+          "nameEn",
+          "nameAr",
+          "custodianNumber",
+          "custodianName",
+          "limit",
+          "balance",
+          "isActive",
+          "lastCount",
+          "notBooked"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "custodianNumber": {
+            "type": "string"
+          },
+          "custodianName": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "number",
+            "format": "double"
+          },
+          "balance": {
+            "type": "number",
+            "format": "double"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "lastCount": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "notBooked": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -1944,6 +2230,40 @@
           }
         }
       },
+      "ReplayCount": {
+        "required": [
+          "event",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ReplayDto": {
+        "required": [
+          "company",
+          "sent"
+        ],
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplayCount"
+            }
+          }
+        }
+      },
       "ReplenishBody": {
         "required": [
           "version",
@@ -2007,6 +2327,120 @@
           },
           "input": {
             "$ref": "#/components/schemas/SpendInput"
+          }
+        }
+      },
+      "SpendingEmployeeDto": {
+        "required": [
+          "employeeNumber",
+          "employeeName",
+          "claims",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeNumber": {
+            "type": "string"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "claims": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SpendingMonthDto": {
+        "required": [
+          "month",
+          "claims",
+          "amounts",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "claims": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amounts": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SpendingReportDto": {
+        "required": [
+          "companyCode",
+          "currency",
+          "year",
+          "categories",
+          "months",
+          "categoryTotals",
+          "employees",
+          "claims",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpendingMonthDto"
+            }
+          },
+          "categoryTotals": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpendingEmployeeDto"
+            }
+          },
+          "claims": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
           }
         }
       },

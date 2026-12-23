@@ -89,6 +89,13 @@ public static class LedgerRequests
             $"{TypeOf(voucher)}:{IdOf(petty, voucher)}");
     }
 
+    /// <summary>Publishes the booked claim's totals per category (for Reporting's dashboard). The platform saves it with the inbox row.</summary>
+    public static void PublishPosted(IIntegrationEvents events, ExpenseClaim claim) =>
+        events.Publish(ExpensesEvents.ClaimPosted,
+            new ClaimPosted(claim.CompanyCode, claim.Id, Claims.ClaimWords.Number(claim.Id), claim.LedgerDate, claim.Currency, claim.LedgerEntry ?? "", claim.LedgerAttempt, claim.Total,
+                [.. claim.Lines.GroupBy(l => l.CategoryCode).OrderBy(g => g.Key).Select(g => new CategoryAmount(g.Key, g.Sum(l => l.Amount)))]),
+            $"claim-posted:{claim.CompanyCode}:{claim.Id}");
+
     public static string IdOf(ExpenseClaim claim) => $"{claim.CompanyCode}:{claim.Id}";
 
     public static string ExpenseRole(string categoryCode) => "expense-" + categoryCode.ToLowerInvariant();
@@ -178,8 +185,14 @@ public sealed class PayClaimHandler(IRepository<ExpenseClaim> claims, IReadRepos
     }
 }
 
+/// <summary>One category's total in a booked claim.</summary>
+public sealed record CategoryAmount(string CategoryCode, decimal Amount);
+
+/// <summary><c>erp-expenses.claim-posted.v1</c>: a claim booked in Finance, totalled per category. <c>Version</c> is the claim's send number.</summary>
+public sealed record ClaimPosted(string CompanyCode, int ClaimId, string Number, DateOnly Date, string Currency, string EntryNumber, int Version, decimal Total, IReadOnlyList<CategoryAmount> Categories);
+
 /// <summary>Takes <c>erp-finance.entry-posted.v1</c>: the entry for a claim, its payment or a petty cash voucher is written. The platform saves with the inbox row.</summary>
-public sealed class EntryPostedHandler(IRepository<ExpenseClaim> claims, IRepository<PettyCashFloat> floats) : IIntegrationEventHandler
+public sealed class EntryPostedHandler(IRepository<ExpenseClaim> claims, IRepository<PettyCashFloat> floats, IIntegrationEvents events) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
@@ -191,7 +204,11 @@ public sealed class EntryPostedHandler(IRepository<ExpenseClaim> claims, IReposi
             return;
         }
         if (await LedgerAnswers.FindAsync(claims, answer.Document, answer.CompanyCode, ct) is not { } claim) return;
-        if (answer.Document!.DocumentType == LedgerRequests.ClaimType) claim.LedgerBooked(answer.Document.Version, answer.EntryNumber);
+        if (answer.Document!.DocumentType == LedgerRequests.ClaimType)
+        {
+            // Booking the claim also tells Reporting: published here, saved with the inbox row.
+            if (claim.LedgerBooked(answer.Document.Version, answer.EntryNumber)) LedgerRequests.PublishPosted(events, claim);
+        }
         else claim.PaymentBooked(answer.Document.Version, answer.EntryNumber);
     }
 }

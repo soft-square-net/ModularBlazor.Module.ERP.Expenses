@@ -251,3 +251,8 @@ public sealed class FloatByCodeSpec : SingleResultSpecification<PettyCashFloat>
         if (withVouchers) Query.Include(f => f.Vouchers);
     }
 }
+
+public sealed class FloatsWithVouchersOfCompanySpec : Specification<PettyCashFloat>
+{
+    public FloatsWithVouchersOfCompanySpec(string company) => Query.Where(f => f.CompanyCode == company).Include(f => f.Vouchers).AsNoTracking();
+}

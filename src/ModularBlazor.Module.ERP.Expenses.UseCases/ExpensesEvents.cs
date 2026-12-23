@@ -12,6 +12,9 @@ public static class ExpensesEvents
     /// <summary>What this module asks Finance to book: an approved claim, and its payment, as amounts by role, never accounts.</summary>
     public const string PostingRequested = "erp-expenses.posting-requested.v1";
 
+    /// <summary>A claim Finance booked, totalled per category, for Reporting's dashboard. Never a line's own figures.</summary>
+    public const string ClaimPosted = "erp-expenses.claim-posted.v1";
+
     /// <summary>Finance's answers to this module's posting requests; the module's id is on the document of each.</summary>
     public const string EntryPosted = "erp-finance.entry-posted.v1";
     public const string PostingRejected = "erp-finance.posting-rejected.v1";

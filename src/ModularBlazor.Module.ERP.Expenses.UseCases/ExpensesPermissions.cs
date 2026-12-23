@@ -14,8 +14,10 @@ public static class ExpensesPermissions
     public const string PettySpend = "erp-expenses.petty.spend";
     public const string PettyReplenish = "erp-expenses.petty.replenish";
 
-    /// <summary>Declared from X0 so grants can be given early; nothing uses it until X4.</summary>
     public const string Export = "erp-expenses.export";
+
+    /// <summary>Sends the booked claims' events again, for a module that joined later (Reporting).</summary>
+    public const string Replay = "erp-expenses.replay";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -30,6 +32,7 @@ public static class ExpensesPermissions
         new(PettyWrite, "Add and change petty cash floats: custodian and limit"),
         new(PettySpend, "Record spending out of a float and the count of its cash"),
         new(PettyReplenish, "Put money into a float and send a refused voucher to Finance again"),
-        new(Export, "Download expense reports as Excel files (nothing offers it before X4)")
+        new(Export, "Download expense reports as Excel files"),
+        new(Replay, "Send the booked claims to Reporting again")
     ];
 }

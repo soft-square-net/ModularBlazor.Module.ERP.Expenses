@@ -12,6 +12,7 @@ public sealed class ExpensesRoutes : ICarterModule
         CategoryEndpoints.Map(app.MapGroup("/categories").WithTags("Expenses").AddEndpointFilter<ExpensesProblemsFilter>());
         ClaimEndpoints.Map(app.MapGroup("/claims").WithTags("Expenses").AddEndpointFilter<ExpensesProblemsFilter>());
         PettyCashEndpoints.Map(app.MapGroup("/petty").WithTags("Expenses").AddEndpointFilter<ExpensesProblemsFilter>());
+        ReportEndpoints.Map(app.MapGroup("/reports").WithTags("Expenses").AddEndpointFilter<ExpensesProblemsFilter>());
         EmployeeEndpoints.Map(app.MapGroup("/employees").WithTags("Expenses").AddEndpointFilter<ExpensesProblemsFilter>());
     }
 }

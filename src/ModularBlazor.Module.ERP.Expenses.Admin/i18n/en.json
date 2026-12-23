@@ -126,5 +126,18 @@
   "Spending recorded; sent to Finance.": "Spending recorded; sent to Finance.",
   "Money put in; sent to Finance.": "Money put in; sent to Finance.",
   "Count recorded.": "Count recorded.",
-  "Sent to Finance again.": "Sent to Finance again."
+  "Sent to Finance again.": "Sent to Finance again.",
+  "Expense reports": "Expense reports",
+  "Year": "Year",
+  "Show": "Show",
+  "Expenses in {0}": "Expenses in {0}",
+  "Approved claims by the month they were approved, VAT included, in {0}. A claim counts whether or not Finance has booked it yet.": "Approved claims by the month they were approved, VAT included, in {0}. A claim counts whether or not Finance has booked it yet.",
+  "No approved claims in that year.": "No approved claims in that year.",
+  "Month": "Month",
+  "Claims": "Claims",
+  "Float": "Float",
+  "Last count": "Last count",
+  "Vouchers not booked": "Vouchers not booked",
+  "Export to Excel": "Export to Excel",
+  "Download {0}": "Download {0}"
 }

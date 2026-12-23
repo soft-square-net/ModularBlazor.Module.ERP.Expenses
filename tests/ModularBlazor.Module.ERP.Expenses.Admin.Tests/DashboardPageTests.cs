@@ -49,7 +49,7 @@ public sealed class DashboardPageTests : ExpensesTestContext
         var resource = typeof(Dashboard).Assembly.GetManifestResourceNames().Where(n => n.EndsWith("ar.json", StringComparison.Ordinal)).ShouldHaveSingleItem();
         var ar = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(typeof(Dashboard).Assembly.GetManifestResourceStream(resource)!)!;
         var en = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(typeof(Dashboard).Assembly.GetManifestResourceStream(resource.Replace("ar.json", "en.json"))!)!;
-        var keys = new[] { "Dashboard.razor", "Claims.razor", "Categories.razor", "PettyCash.razor" }
+        var keys = new[] { "Dashboard.razor", "Claims.razor", "Categories.razor", "PettyCash.razor", "Reports.razor", "ExportButton.razor" }
             .SelectMany(file => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file)), "L\\[\"(.*?)\"[\\],]").Select(m => m.Groups[1].Value))
             .Distinct().ToList();
 
