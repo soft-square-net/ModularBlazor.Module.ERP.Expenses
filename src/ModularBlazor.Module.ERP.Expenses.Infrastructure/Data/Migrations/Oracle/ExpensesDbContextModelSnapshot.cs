@@ -22,6 +22,140 @@ namespace ModularBlazor.Module.ERP.Expenses.Infrastructure.Data.Migrations.Oracl
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Expenses.Core.CategoryAggregate.ExpenseCategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<bool>("ReceiptRequired")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<bool>("VatReclaimable")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "Code")
+                        .IsUnique();
+
+                    b.ToTable("erp_expenses_expense_categories", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Expenses.Core.ClaimAggregate.ExpenseClaim", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("NVARCHAR2(3)");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("EmployeeNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<string>("RejectedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("SubmittedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "EmployeeNumber");
+
+                    b.HasIndex("TenantId", "CompanyCode", "Status");
+
+                    b.ToTable("erp_expenses_expense_claims", (string)null);
+                });
+
             modelBuilder.Entity("ModularBlazor.Module.ERP.Expenses.Core.CompanyAggregate.CompanyCopy", b =>
                 {
                     b.Property<int>("Id")
@@ -194,6 +328,61 @@ namespace ModularBlazor.Module.ERP.Expenses.Infrastructure.Data.Migrations.Oracl
                     b.HasIndex("SentAt", "OccurredAt");
 
                     b.ToTable("erp_expenses_integration_outbox", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Expenses.Core.ClaimAggregate.ExpenseClaim", b =>
+                {
+                    b.OwnsMany("ModularBlazor.Module.ERP.Expenses.Core.ClaimAggregate.ClaimLine", "Lines", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("NUMBER(10)");
+
+                            OraclePropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("DECIMAL(18,2)");
+
+                            b1.Property<string>("CategoryCode")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("NVARCHAR2(20)");
+
+                            b1.Property<int>("ClaimId")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.Property<string>("Date")
+                                .IsRequired()
+                                .HasColumnType("NVARCHAR2(10)");
+
+                            b1.Property<string>("Description")
+                                .HasMaxLength(200)
+                                .HasColumnType("NVARCHAR2(200)");
+
+                            b1.Property<int>("Number")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.Property<string>("ReceiptRef")
+                                .HasMaxLength(100)
+                                .HasColumnType("NVARCHAR2(100)");
+
+                            b1.Property<decimal>("VatAmount")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("DECIMAL(18,2)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("ClaimId", "Number")
+                                .IsUnique();
+
+                            b1.ToTable("expense_claim_lines", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ClaimId");
+                        });
+
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

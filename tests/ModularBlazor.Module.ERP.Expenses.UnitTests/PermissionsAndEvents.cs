@@ -5,9 +5,11 @@ namespace ModularBlazor.Module.ERP.Expenses.UnitTests;
 public sealed class PermissionsAndEvents
 {
     [Fact]
-    public void ThePermissionsAreReadAndExportUnderThePrefix()
+    public void ThePermissionsAreUnderThePrefixAndTheApprovalIsApartFromWriting()
     {
-        ExpensesPermissions.All.Select(p => p.Name).ShouldBe(["erp-expenses.read", "erp-expenses.export"]);
+        ExpensesPermissions.All.Select(p => p.Name).ShouldBe(
+            ["erp-expenses.read", "erp-expenses.categories.write", "erp-expenses.claims.read", "erp-expenses.claims.write", "erp-expenses.claims.approve", "erp-expenses.export"]);
+        ExpensesPermissions.All.ShouldAllBe(p => p.Name.StartsWith("erp-expenses."));
     }
 
     [Fact]

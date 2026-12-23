@@ -45,22 +45,54 @@ public sealed class FakeApi : HttpMessageHandler
 {
     public List<(string Method, string Path)> Calls { get; } = [];
 
+    /// <summary>The paths a POST creates something at: answered 201, as the API does.</summary>
+    public HashSet<string> Created { get; } = ["/api/erp-expenses/claims/HQ", "/api/erp-expenses/categories/HQ"];
+
+    /// <summary>The body of each call that had one, by "METHOD path".</summary>
+    public Dictionary<string, string> Bodies { get; } = [];
+
     public Dictionary<string, string> Answers { get; } = new()
     {
         ["/api/erp-masterdata/companies"] = """
             [ { "code": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل", "baseCurrency": "EGP" } ]
             """,
+        ["/api/erp-expenses/categories/HQ"] = """
+            [ { "companyCode": "HQ", "code": "TRAVEL", "nameEn": "Travel", "nameAr": "سفر", "receiptRequired": false, "vatReclaimable": true, "isActive": true, "version": 0 },
+              { "companyCode": "HQ", "code": "MEALS", "nameEn": "Meals", "nameAr": "وجبات", "receiptRequired": true, "vatReclaimable": false, "isActive": true, "version": 0 } ]
+            """,
+        ["/api/erp-expenses/employees/HQ"] = """
+            [ { "companyCode": "HQ", "number": "E-001", "nameEn": "Sara Ali", "nameAr": "سارة علي", "status": "active" },
+              { "companyCode": "HQ", "number": "E-002", "nameEn": "Omar Hassan", "nameAr": "عمر حسن", "status": "left" } ]
+            """,
+        ["/api/erp-expenses/claims/HQ"] = """
+            { "items": [ { "id": 7, "number": "EX-000007", "companyCode": "HQ", "employeeNumber": "E-001", "employeeName": "Sara Ali / سارة علي", "purpose": "Cairo trip",
+                           "status": "draft", "currency": "EGP", "total": 100.00, "lines": 1, "createdAt": "2027-03-15T09:00:00+00:00" } ], "total": 1 }
+            """,
+        ["POST /api/erp-expenses/claims/HQ"] = Claim("draft"),
+        ["/api/erp-expenses/claims/HQ/7"] = Claim("draft"),
+        ["POST /api/erp-expenses/claims/HQ/7/submit"] = Claim("submitted"),
         ["/api/erp-expenses/dashboard/HQ"] = """
             { "companyCode": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل", "baseCurrency": "EGP", "generatedAt": "2027-03-15T09:00:00+00:00", "tiles": [] }
             """,
     };
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    /// <summary>A claim as the API answers it, in the given status; <paramref name="canDecide"/> is false for the person who submitted it.</summary>
+    public static string Claim(string status, bool canDecide = false) => $$"""
+        { "id": 7, "number": "EX-000007", "companyCode": "HQ", "employeeNumber": "E-001", "employeeName": "Sara Ali / سارة علي", "purpose": "Cairo trip", "status": "{{status}}",
+          "currency": "EGP", "total": 100.00,
+          "lines": [ { "number": 1, "date": "2027-03-10", "categoryCode": "TRAVEL", "description": "Taxi", "amount": 100.00, "vatAmount": 14.00, "receiptRef": null } ],
+          "createdAt": "2027-03-15T09:00:00+00:00", "createdBy": "ann", "submittedAt": null, "submittedBy": null, "decidedAt": null, "decidedBy": null, "rejectedReason": null,
+          "canBeDecidedByMe": {{(canDecide ? "true" : "false")}}, "version": 1 }
+        """;
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath.TrimEnd('/');
         Calls.Add((request.Method.Method, path));
-        return Task.FromResult(Answers.TryGetValue(path, out var json)
-            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") }
-            : new HttpResponseMessage(HttpStatusCode.NotFound));
+        if (request.Content is { } content) Bodies[$"{request.Method.Method} {path}"] = await content.ReadAsStringAsync(cancellationToken);
+        var json = Answers.TryGetValue($"{request.Method.Method} {path}", out var specific) ? specific : Answers.GetValueOrDefault(path);
+        return json is not null
+            ? new HttpResponseMessage(request.Method == HttpMethod.Post && Created.Contains(path) ? HttpStatusCode.Created : HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") }
+            : new HttpResponseMessage(HttpStatusCode.NotFound);
     }
 }

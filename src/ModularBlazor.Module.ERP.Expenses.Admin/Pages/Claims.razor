@@ -1,0 +1,381 @@
+@page "/erp-expenses/claims"
+@inherits ExpensesPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Expense claims of a company: a MudTail data table of the page, a card for the chosen claim with its lines and the moves (submit, approve, reject, reopen), and a form to write or change a draft. The form uses plain inputs: MudTail has no form components yet. *@
+
+<PageHeader Title="@L["Expense claims"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <label class="rp-field">@L["Company"]
+      <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    <form class="rp-toolbar" id="rp-filter" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Status"]
+        <select id="rp-f-status" class="mud-input-slot" @bind="_status">
+          <option value="">@L["All"]</option>
+          @foreach (var s in Statuses)
+          {
+            <option value="@s">@StatusText(s)</option>
+          }
+        </select>
+      </label>
+      <label class="rp-field rp-check"><input id="rp-f-mine" type="checkbox" @bind="_mine" />@L["Only mine"]</label>
+      <button type="submit" id="rp-f-go" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Search"]</button>
+      <button type="button" id="rp-new" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="NewClaimAsync" disabled="@(Busy || _company.Length == 0)">@L["New claim"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-claims-card">
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenAsync" EmptyText="@L["No claims."]" />
+    <div class="rp-toolbar">
+      <span class="rp-muted" id="rp-count">@L["{0} claims", _total]</span>
+      <button type="button" id="rp-prev" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="PreviousAsync" disabled="@(Busy || _skip == 0)">@L["Previous"]</button>
+      <button type="button" id="rp-next" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="NextAsync" disabled="@(Busy || _skip + PageSize >= _total)">@L["Next"]</button>
+    </div>
+  </section>
+
+  @if (_claim is { } claim && _form is null)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-claim-card">
+      <h2 class="mud-typography mud-typography-h6">@claim.Number - @claim.Purpose - <span id="rp-claim-status">@StatusText(claim.Status)</span></h2>
+      <dl class="rp-facts">
+        <div><dt>@L["Employee"]</dt><dd>@claim.EmployeeNumber - @claim.EmployeeName</dd></div>
+        <div><dt>@L["Total"]</dt><dd><bdi dir="ltr" id="rp-claim-total">@Money(claim.Total) @claim.Currency</bdi></dd></div>
+        <div><dt>@L["Written by"]</dt><dd>@(claim.CreatedBy ?? "-")</dd></div>
+        @if (claim.SubmittedBy is { } submitter) { <div><dt>@L["Submitted by"]</dt><dd>@submitter</dd></div> }
+        @if (claim.DecidedBy is { } decider) { <div><dt>@(claim.Status == "approved" ? L["Approved by"] : L["Rejected by"])</dt><dd>@decider</dd></div> }
+        @if (claim.RejectedReason is { } why) { <div><dt>@L["Reason"]</dt><dd id="rp-claim-reason">@why</dd></div> }
+      </dl>
+      @if (claim.Lines.Count > 0)
+      {
+        <table class="rp-table" id="rp-claim-lines">
+          <thead><tr><th>#</th><th>@L["Date"]</th><th>@L["Category"]</th><th>@L["Description"]</th><th>@L["Receipt"]</th><th class="rp-num">@L["VAT"]</th><th class="rp-num">@L["Amount"]</th></tr></thead>
+          <tbody>
+            @foreach (var l in claim.Lines)
+            {
+              <tr>
+                <td>@l.Number</td>
+                <td><bdi dir="ltr">@l.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+                <td>@CategoryName(l.CategoryCode)</td>
+                <td>@(l.Description ?? "-")</td>
+                <td><bdi dir="ltr">@(l.ReceiptRef ?? "-")</bdi></td>
+                <td class="rp-num"><bdi dir="ltr">@Money(l.VatAmount)</bdi></td>
+                <td class="rp-num"><bdi dir="ltr">@Money(l.Amount)</bdi></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      <div class="rp-row-actions">
+        @if (claim.Status == "draft")
+        {
+          <button type="button" id="rp-edit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="EditClaim" disabled="@Busy">@L["Edit"]</button>
+          <button type="button" id="rp-submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.SubmitClaimAsync(_company, claim.Id, new VersionBody { Version = claim.Version }))" disabled="@(Busy || claim.Lines.Count == 0)">@L["Submit"]</button>
+          <button type="button" id="rp-delete" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@L["Delete"]</button>
+        }
+        else if (claim.Status == "submitted")
+        {
+          @if (claim.CanBeDecidedByMe)
+          {
+            <button type="button" id="rp-approve" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.ApproveClaimAsync(_company, claim.Id, new VersionBody { Version = claim.Version }))" disabled="@Busy">@L["Approve"]</button>
+            <button type="button" id="rp-reject" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="() => _rejecting = true" disabled="@Busy">@L["Reject"]</button>
+          }
+          else
+          {
+            <p class="mud-typography mud-typography-body2 rp-muted" id="rp-second-person">@L["A second person approves or rejects this claim, not the one who submitted it."]</p>
+          }
+        }
+        else if (claim.Status == "rejected")
+        {
+          <button type="button" id="rp-reopen" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.ReopenClaimAsync(_company, claim.Id, new VersionBody { Version = claim.Version }))" disabled="@Busy">@L["Reopen as a draft"]</button>
+        }
+      </div>
+      @if (_rejecting)
+      {
+        <form class="rp-form rp-status" id="rp-reject-form" @onsubmit="RejectAsync" @onsubmit:preventDefault>
+          <label class="rp-field">@L["Reason"]<input id="rp-reject-reason" class="mud-input-slot" dir="auto" required maxlength="500" @bind="_reason" /></label>
+          <div class="rp-row-actions">
+            <button type="submit" id="rp-reject-go" class="mud-button-root mud-button-filled mud-button-error mud-button-medium" disabled="@Busy">@L["Reject"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _rejecting = false">@L["Cancel"]</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+
+  @if (_form is { } f)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-claim-form-card">
+      <h2 class="mud-typography mud-typography-h6">@(f.Id is null ? L["New claim"] : L["Edit claim"])</h2>
+      <form id="rp-claim-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="rp-form">
+          @if (f.Id is null)
+          {
+            <label class="rp-field">@L["Employee"]
+              <select id="rp-c-employee" class="mud-input-slot" required @bind="f.EmployeeNumber">
+                <option value="">@L["Choose an employee"]</option>
+                @foreach (var e in _employees)
+                {
+                  <option value="@e.Number">@($"{e.Number} - {Name(e.NameEn, e.NameAr)}")</option>
+                }
+              </select>
+            </label>
+          }
+          <label class="rp-field">@L["Purpose"]<input id="rp-c-purpose" class="mud-input-slot" dir="auto" required maxlength="200" @bind="f.Purpose" /></label>
+        </div>
+        <table class="rp-table" id="rp-form-lines">
+          <thead><tr><th>@L["Date"]</th><th>@L["Category"]</th><th>@L["Description"]</th><th>@L["Receipt"]</th><th>@L["VAT"]</th><th>@L["Amount"]</th><th></th></tr></thead>
+          <tbody>
+            @for (var i = 0; i < f.Lines.Count; i++)
+            {
+              var line = f.Lines[i];
+              var index = i;
+              <tr class="rp-form-line">
+                <td><input type="date" class="mud-input-slot rp-l-date" dir="ltr" required @bind="line.Date" /></td>
+                <td>
+                  <select class="mud-input-slot rp-l-category" required @bind="line.CategoryCode">
+                    <option value="">@L["Choose a category"]</option>
+                    @foreach (var c in _categories.Where(c => c.IsActive || c.Code == line.CategoryCode))
+                    {
+                      <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+                    }
+                  </select>
+                </td>
+                <td><input class="mud-input-slot rp-l-description" dir="auto" maxlength="200" @bind="line.Description" /></td>
+                <td><input class="mud-input-slot rp-l-receipt" dir="ltr" maxlength="100" @bind="line.ReceiptRef" /></td>
+                <td><input type="number" step="0.01" min="0" class="mud-input-slot rp-l-vat" dir="ltr" @bind="line.VatAmount" /></td>
+                <td><input type="number" step="0.01" min="0.01" class="mud-input-slot rp-l-amount" dir="ltr" required @bind="line.Amount" /></td>
+                <td class="rp-row-actions-cell"><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small rp-l-remove" @onclick="() => f.Lines.RemoveAt(index)">@L["Remove"]</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <div class="rp-row-actions">
+          <button type="button" id="rp-add-line" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="f.AddLine" disabled="@(f.Lines.Count >= 50)">@L["Add a line"]</button>
+          <span class="rp-muted">@L["Total"]: <bdi dir="ltr" id="rp-form-total">@Money(f.Lines.Sum(l => l.Amount ?? 0m))</bdi></span>
+        </div>
+        <div class="rp-row-actions">
+          <button type="submit" id="rp-c-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+</div>
+
+@code {
+  private const int PageSize = 20;
+  private static readonly string[] Statuses = ["draft", "submitted", "approved", "rejected"];
+
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class LineForm
+  {
+    public DateTime? Date { get; set; } = DateTime.Today;
+    public string? CategoryCode { get; set; }
+    public string? Description { get; set; }
+    public string? ReceiptRef { get; set; }
+    public decimal? VatAmount { get; set; } = 0m;
+    public decimal? Amount { get; set; }
+  }
+
+  private sealed class ClaimForm
+  {
+    public int? Id { get; set; }
+    public int Version { get; set; }
+    public string EmployeeNumber { get; set; } = "";
+    public string? Purpose { get; set; }
+    public List<LineForm> Lines { get; set; } = [new LineForm()];
+    public void AddLine() => Lines.Add(new LineForm());
+  }
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private string _status = "";
+  private bool _mine;
+  private int _skip;
+  private int _total;
+  private List<CategoryDto> _categories = [];
+  private List<ClaimEmployeeDto> _employees = [];
+  private ClaimDto? _claim;
+  private ClaimForm? _form;
+  private bool _rejecting;
+  private string _reason = "";
+  private MudTailDataTable? _table;
+  private List<object>? _rows;
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "number", title = L["Number"].Value, width = "120px" },
+    new { key = "employee", title = L["Employee"].Value, width = "220px" },
+    new { key = "purpose", title = L["Purpose"].Value },
+    new { key = "total", title = L["Total"].Value, width = "130px" },
+    new { key = "status", title = L["Status"].Value, width = "120px" },
+    new { key = "created", title = L["Entered"].Value, width = "120px" },
+  ];
+
+  private string StatusText(string status) => status switch
+  {
+    "submitted" => L["Submitted"].Value,
+    "approved" => L["Approved"].Value,
+    "rejected" => L["Rejected"].Value,
+    _ => L["Draft"].Value
+  };
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  private string CategoryName(string code) => _categories.FirstOrDefault(c => c.Code == code) is { } c ? $"{code} - {Name(c.NameEn, c.NameAr)}" : code;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+      });
+      await LoadAsync();
+    }
+    if (_rows is { } rows && _table is not null)
+    {
+      _rows = null;
+      await _table.SetDataAsync(rows);
+    }
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      _categories = [.. await Api.ListCategoriesAsync(_company)];
+      var page = await Api.ListClaimsAsync(_company, string.IsNullOrEmpty(_status) ? null : _status, null, _mine, _skip, PageSize);
+      _total = page.Total;
+      _rows = [.. page.Items.Select(c => (object)new
+      {
+        id = c.Id.ToString(CultureInfo.InvariantCulture), number = c.Number, employee = $"{c.EmployeeNumber} - {c.EmployeeName}", purpose = c.Purpose,
+        total = $"{Money(c.Total)} {c.Currency}", status = StatusText(c.Status), created = c.CreatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+      })];
+    });
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_skip, _claim, _form, _rejecting) = (0, null, null, false);
+    await LoadAsync();
+  }
+
+  private async Task SearchAsync()
+  {
+    _skip = 0;
+    await LoadAsync();
+  }
+
+  private async Task PreviousAsync()
+  {
+    _skip = Math.Max(0, _skip - PageSize);
+    await LoadAsync();
+  }
+
+  private async Task NextAsync()
+  {
+    _skip += PageSize;
+    await LoadAsync();
+  }
+
+  private async Task OpenAsync(string id)
+  {
+    if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) return;
+    _form = null;
+    _rejecting = false;
+    await RunAsync(async () => _claim = await Api.GetClaimAsync(_company, number));
+  }
+
+  private async Task NewClaimAsync()
+  {
+    _claim = null;
+    _rejecting = false;
+    await RunAsync(async () =>
+    {
+      _categories = [.. await Api.ListCategoriesAsync(_company)];
+      _employees = [.. (await Api.ListEmployeesAsync(_company)).Where(e => e.Status != "left")];
+      _form = new ClaimForm();
+    });
+  }
+
+  private void EditClaim()
+  {
+    if (_claim is not { } c) return;
+    _form = new ClaimForm
+    {
+      Id = c.Id, Version = c.Version, EmployeeNumber = c.EmployeeNumber, Purpose = c.Purpose,
+      Lines = [.. c.Lines.Select(l => new LineForm
+      {
+        Date = l.Date.ToDateTime(TimeOnly.MinValue), CategoryCode = l.CategoryCode, Description = l.Description, ReceiptRef = l.ReceiptRef, VatAmount = l.VatAmount, Amount = l.Amount
+      })]
+    };
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_form is not { } f) return;
+    var input = new ClaimInput
+    {
+      Purpose = f.Purpose,
+      Lines = [.. f.Lines.Select(l => new ClaimLineInput
+      {
+        Date = DateOnly.FromDateTime(l.Date ?? DateTime.Today), CategoryCode = l.CategoryCode, Description = l.Description, ReceiptRef = l.ReceiptRef, VatAmount = l.VatAmount ?? 0m, Amount = l.Amount ?? 0m
+      })]
+    };
+    var saved = await RunAsync(async () =>
+    {
+      _claim = f.Id is { } id
+        ? await Api.UpdateClaimAsync(_company, id, new ClaimEdit { Version = f.Version, Input = input })
+        : await Api.CreateClaimAsync(_company, new NewClaim { EmployeeNumber = f.EmployeeNumber, Input = input });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _form = null;
+    });
+    if (saved) await LoadAsync();
+  }
+
+  private async Task MoveAsync(Func<Task<ClaimDto>> move)
+  {
+    var moved = await RunAsync(async () =>
+    {
+      _claim = await move();
+      _rejecting = false;
+      await MudTail.ToastAsync(L["Saved."], "success");
+    });
+    if (moved) await LoadAsync();
+  }
+
+  private Task RejectAsync() =>
+    _claim is { } c ? MoveAsync(() => Api.RejectClaimAsync(_company, c.Id, new RejectBody { Version = c.Version, Reason = _reason })) : Task.CompletedTask;
+
+  private async Task DeleteAsync()
+  {
+    if (_claim is not { } c) return;
+    var deleted = await RunAsync(async () =>
+    {
+      await Api.DeleteClaimAsync(_company, c.Id);
+      _claim = null;
+      await MudTail.ToastAsync(L["Deleted."], "success");
+    });
+    if (deleted) await LoadAsync();
+  }
+}

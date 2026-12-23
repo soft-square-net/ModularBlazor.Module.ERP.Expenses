@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ModularBlazor.Module.ERP.Expenses.Core;
+using ModularBlazor.Module.ERP.Expenses.Core.CategoryAggregate;
+using ModularBlazor.Module.ERP.Expenses.Core.ClaimAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.EmployeeAggregate;
 
@@ -31,5 +33,53 @@ public sealed class EmployeeCopyConfiguration : IEntityTypeConfiguration<Employe
         employee.Property(e => e.Status).HasMaxLength(20);
         employee.Property(e => e.DepartmentPath).HasMaxLength(500);
         employee.HasIndex(e => new { e.TenantId, e.CompanyCode, e.Number }).IsUnique();
+    }
+}
+
+public sealed class ExpenseCategoryConfiguration : IEntityTypeConfiguration<ExpenseCategory>
+{
+    public void Configure(EntityTypeBuilder<ExpenseCategory> category)
+    {
+        category.ToTable("expense_categories");
+        category.Property(c => c.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        category.Property(c => c.Code).HasMaxLength(Rules.CodeMaxLength);
+        category.Property(c => c.NameEn).HasMaxLength(Rules.NameMaxLength);
+        category.Property(c => c.NameAr).HasMaxLength(Rules.NameMaxLength);
+        category.Property(c => c.Version).IsConcurrencyToken();
+        category.HasIndex(c => new { c.TenantId, c.CompanyCode, c.Code }).IsUnique();
+    }
+}
+
+public sealed class ExpenseClaimConfiguration : IEntityTypeConfiguration<ExpenseClaim>
+{
+    public void Configure(EntityTypeBuilder<ExpenseClaim> claim)
+    {
+        claim.ToTable("expense_claims");
+        claim.Property(c => c.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        claim.Property(c => c.EmployeeNumber).HasMaxLength(20);
+        claim.Property(c => c.Currency).HasMaxLength(3);
+        claim.Property(c => c.Purpose).HasMaxLength(Rules.PurposeMaxLength);
+        claim.Property(c => c.Status).HasConversion<string>().HasMaxLength(20);
+        claim.Property(c => c.CreatedBy).HasMaxLength(100);
+        claim.Property(c => c.SubmittedBy).HasMaxLength(100);
+        claim.Property(c => c.DecidedBy).HasMaxLength(100);
+        claim.Property(c => c.RejectedReason).HasMaxLength(Rules.ReasonMaxLength);
+        claim.Property(c => c.Version).IsConcurrencyToken();
+        claim.Ignore(c => c.Total);
+        claim.HasIndex(c => new { c.TenantId, c.CompanyCode, c.Status });
+        claim.HasIndex(c => new { c.TenantId, c.CompanyCode, c.EmployeeNumber });
+        claim.OwnsMany(c => c.Lines, line =>
+        {
+            line.ToTable("expense_claim_lines");
+            line.WithOwner().HasForeignKey("ClaimId");
+            line.HasKey(l => l.Id);
+            line.Property(l => l.CategoryCode).HasMaxLength(Rules.CodeMaxLength);
+            line.Property(l => l.Description).HasMaxLength(Rules.DescriptionMaxLength);
+            line.Property(l => l.ReceiptRef).HasMaxLength(Rules.ReceiptMaxLength);
+            line.Property(l => l.Amount).HasPrecision(18, 2);
+            line.Property(l => l.VatAmount).HasPrecision(18, 2);
+            line.HasIndex("ClaimId", nameof(ClaimLine.Number)).IsUnique();
+        });
+        claim.Navigation(c => c.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

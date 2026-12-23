@@ -1,0 +1,147 @@
+@page "/erp-expenses/categories"
+@inherits ExpensesPageBase
+@using System.Net.Http.Json
+
+@* Expense categories of a company: a MudTail data table of the page and a form to enter or change one. The form uses plain inputs: MudTail has no form components yet. *@
+
+<PageHeader Title="@L["Expense categories"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <label class="rp-field">@L["Company"]
+      <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    <button type="button" id="rp-c-new" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="New" disabled="@(Busy || _company.Length == 0)">@L["New category"]</button>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-categories-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Expense categories"]</h2>
+    <p class="mud-typography mud-typography-body2 rp-muted">@L["A line of a claim has a category. The accountant later sets, in Finance, which account each category's code goes to; the category holds no account. A category is switched off, never deleted."]</p>
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="EditAsync" EmptyText="@L["No expense categories yet."]" />
+
+    @if (_form is { } f)
+    {
+      <form class="rp-form rp-status" id="rp-c-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        @if (f.Version is null)
+        {
+          <label class="rp-field">@L["Code"]<input id="rp-c-code" class="mud-input-slot" dir="ltr" required maxlength="20" @bind="f.Code" /></label>
+        }
+        <label class="rp-field">@L["Name in English"]<input id="rp-c-en" class="mud-input-slot" dir="auto" maxlength="200" @bind="f.NameEn" /></label>
+        <label class="rp-field">@L["Name in Arabic"]<input id="rp-c-ar" class="mud-input-slot" dir="auto" maxlength="200" @bind="f.NameAr" /></label>
+        <label class="rp-field rp-check"><input id="rp-c-receipt" type="checkbox" @bind="f.ReceiptRequired" />@L["A receipt reference is required"]</label>
+        <label class="rp-field rp-check"><input id="rp-c-vat" type="checkbox" @bind="f.VatReclaimable" />@L["The VAT is reclaimed"]</label>
+        @if (f.Version is not null)
+        {
+          <label class="rp-field rp-check"><input id="rp-c-active" type="checkbox" @bind="f.IsActive" />@L["Active"]</label>
+        }
+        <div class="rp-row-actions">
+          <button type="submit" id="rp-c-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    }
+  </section>
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class CategoryForm
+  {
+    public string Code { get; set; } = "";
+    public string? NameEn { get; set; }
+    public string? NameAr { get; set; }
+    public bool ReceiptRequired { get; set; }
+    public bool VatReclaimable { get; set; }
+    public bool IsActive { get; set; } = true;
+    public int? Version { get; set; }
+  }
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private List<CategoryDto> _categories = [];
+  private CategoryForm? _form;
+  private MudTailDataTable? _table;
+  private List<object>? _rows;
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "code", title = L["Code"].Value, width = "130px" },
+    new { key = "name", title = L["Name"].Value },
+    new { key = "receipt", title = L["Receipt required"].Value, width = "150px" },
+    new { key = "vat", title = L["VAT reclaimed"].Value, width = "150px" },
+    new { key = "status", title = L["Status"].Value, width = "120px" },
+  ];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+      });
+      await LoadAsync();
+    }
+    if (_rows is { } rows && _table is not null)
+    {
+      _rows = null;
+      await _table.SetDataAsync(rows);
+    }
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    _form = null;
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      _categories = [.. await Api.ListCategoriesAsync(_company)];
+      _rows = [.. _categories.Select(c => (object)new
+      {
+        id = c.Code, code = c.Code, name = Name(c.NameEn, c.NameAr), receipt = c.ReceiptRequired ? L["Yes"].Value : L["No"].Value,
+        vat = c.VatReclaimable ? L["Yes"].Value : L["No"].Value, status = c.IsActive ? L["Active"].Value : L["Inactive"].Value,
+      })];
+    });
+  }
+
+  private void New() => _form = new CategoryForm();
+
+  private Task EditAsync(string id)
+  {
+    if (_categories.FirstOrDefault(c => c.Code == id) is { } c)
+      _form = new CategoryForm { Code = c.Code, NameEn = c.NameEn, NameAr = c.NameAr, ReceiptRequired = c.ReceiptRequired, VatReclaimable = c.VatReclaimable, IsActive = c.IsActive, Version = c.Version };
+    StateHasChanged();
+    return Task.CompletedTask;
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_form is not { } f) return;
+    var input = new CategoryInput { NameEn = f.NameEn, NameAr = f.NameAr, ReceiptRequired = f.ReceiptRequired, VatReclaimable = f.VatReclaimable };
+    await RunAsync(async () =>
+    {
+      if (f.Version is { } version) await Api.UpdateCategoryAsync(_company, f.Code, new CategoryEdit { Version = version, Input = input, IsActive = f.IsActive });
+      else await Api.CreateCategoryAsync(_company, new NewCategory { Code = f.Code, Input = input });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _form = null;
+    }, then: LoadAsync);
+  }
+}

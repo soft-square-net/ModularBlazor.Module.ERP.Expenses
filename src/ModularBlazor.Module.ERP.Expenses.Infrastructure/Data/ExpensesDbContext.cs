@@ -2,6 +2,8 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
+using ModularBlazor.Module.ERP.Expenses.Core.CategoryAggregate;
+using ModularBlazor.Module.ERP.Expenses.Core.ClaimAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.EmployeeAggregate;
 
@@ -21,6 +23,8 @@ public sealed class ExpensesDbContext(DbContextOptions<ExpensesDbContext> option
 
     public DbSet<CompanyCopy> Companies => Set<CompanyCopy>();
     public DbSet<EmployeeCopy> Employees => Set<EmployeeCopy>();
+    public DbSet<ExpenseCategory> Categories => Set<ExpenseCategory>();
+    public DbSet<ExpenseClaim> Claims => Set<ExpenseClaim>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
