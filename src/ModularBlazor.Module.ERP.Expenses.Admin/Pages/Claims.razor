@@ -56,7 +56,7 @@
         <div><dt>@L["Total"]</dt><dd><bdi dir="ltr" id="rp-claim-total">@Money(claim.Total) @claim.Currency</bdi></dd></div>
         <div><dt>@L["Written by"]</dt><dd>@(claim.CreatedBy ?? "-")</dd></div>
         @if (claim.SubmittedBy is { } submitter) { <div><dt>@L["Submitted by"]</dt><dd>@submitter</dd></div> }
-        @if (claim.DecidedBy is { } decider) { <div><dt>@(claim.Status == "approved" ? L["Approved by"] : L["Rejected by"])</dt><dd>@decider</dd></div> }
+        @if (claim.DecidedBy is { } decider) { <div><dt>@(claim.Status == "rejected" ? L["Rejected by"] : L["Approved by"])</dt><dd>@decider</dd></div> }
         @if (claim.RejectedReason is { } why) { <div><dt>@L["Reason"]</dt><dd id="rp-claim-reason">@why</dd></div> }
       </dl>
       @if (claim.Lines.Count > 0)
@@ -284,7 +284,7 @@
     _ => L["Draft"].Value
   };
 
-  private string LedgerText(string status) => status switch
+  private string LedgerText(string? status) => status switch
   {
     "pending" => L["Waiting for Finance"].Value,
     "posted" => L["Booked"].Value,

@@ -178,7 +178,7 @@ public sealed class PayClaimHandler(IRepository<ExpenseClaim> claims, IReadRepos
         if (claim.PaymentStatus == LedgerStatus.Posted) return Result<ClaimDto>.Conflict("The claim is already paid.");
         if (claim.PaymentStatus == LedgerStatus.Pending) return Result<ClaimDto>.Conflict("The payment was sent to Finance and is waiting for its answer.");
 
-        var attempt = claim.Pay(command.PaidOn, command.PaidFrom, command.Reference, access.UserId, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
+        var attempt = claim.Pay(command.PaidOn, command.PaidFrom, command.Reference, access.UserId, Core.Rules.LatestDate(clock.GetUtcNow()));
         LedgerRequests.SendPayment(events, claim, attempt);
         await claims.UpdateAsync(claim, ct);
         return await new ClaimReader(employees, access).DtoAsync(claim, ct);

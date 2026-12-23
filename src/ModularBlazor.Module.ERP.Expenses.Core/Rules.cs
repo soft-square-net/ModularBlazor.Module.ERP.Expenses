@@ -3,6 +3,12 @@ namespace ModularBlazor.Module.ERP.Expenses.Core;
 /// <summary>The checks the aggregates share.</summary>
 public static class Rules
 {
+    /// <summary>
+    /// The latest day a document may carry: tomorrow by the server's UTC clock. A person east of UTC (Egypt is UTC+2) is already on the next day for the first hours after
+    /// midnight, and the screens offer their own local date, so "today" there would be refused as "in the future".
+    /// </summary>
+    public static DateOnly LatestDate(DateTimeOffset now) => DateOnly.FromDateTime(now.UtcDateTime).AddDays(1);
+
     public const int NameMaxLength = 200;
     public const int CompanyCodeMaxLength = 20;
     public const int CodeMaxLength = 20;

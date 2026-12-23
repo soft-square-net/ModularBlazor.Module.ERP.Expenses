@@ -220,19 +220,15 @@ public sealed class PettyCashFloat : AggregateRoot<int>, ITenantOwned
         return voucher;
     }
 
-    public bool VoucherBooked(int number, int attempt, string entryNumber)
-    {
-        var done = _vouchers.FirstOrDefault(v => v.Number == number)?.Booked(attempt, entryNumber) ?? false;
-        if (done) Version++;
-        return done;
-    }
+    /// <summary>
+    /// Finance's answer. It does not change <see cref="Version"/>: the answer only says whether a voucher is booked, and a person working on the float (spending, counting) decides
+    /// on its balance and limit, which it leaves as they are. Bumping the version made the next click after a quick answer fail as "changed by someone else".
+    /// </summary>
+    public bool VoucherBooked(int number, int attempt, string entryNumber) =>
+        _vouchers.FirstOrDefault(v => v.Number == number)?.Booked(attempt, entryNumber) ?? false;
 
-    public bool VoucherRefused(int number, int attempt, string code, string reason)
-    {
-        var done = _vouchers.FirstOrDefault(v => v.Number == number)?.Refused(attempt, code, reason) ?? false;
-        if (done) Version++;
-        return done;
-    }
+    public bool VoucherRefused(int number, int attempt, string code, string reason) =>
+        _vouchers.FirstOrDefault(v => v.Number == number)?.Refused(attempt, code, reason) ?? false;
 
     /// <summary>What people read and say: HQ-CASH-0007.</summary>
     public string NumberOf(PettyCashVoucher voucher) => $"{Code}-{voucher.Number:0000}";

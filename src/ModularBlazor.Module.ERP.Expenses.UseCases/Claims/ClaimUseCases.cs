@@ -141,7 +141,7 @@ public sealed class CreateClaimHandler(IRepository<ExpenseClaim> claims, IReadRe
         var now = clock.GetUtcNow();
         var claim = ExpenseClaim.Create(company.Value.Code, employee.Number, company.Value.BaseCurrency, command.Input.Purpose, access.UserId, now);
         claim.Edit(command.Input.Purpose, [.. command.Input.Lines.Select(l => l.ToDetails())],
-            [.. await categories.ListAsync(new CategoriesOfCompanySpec(company.Value.Code), ct)], DateOnly.FromDateTime(now.UtcDateTime));
+            [.. await categories.ListAsync(new CategoriesOfCompanySpec(company.Value.Code), ct)], Core.Rules.LatestDate(now));
         await claims.AddAsync(claim, ct);
         return await new ClaimReader(employees, access).DtoAsync(claim, ct);
     }
@@ -160,7 +160,7 @@ public sealed class UpdateClaimHandler(IRepository<ExpenseClaim> claims, IReadRe
         if (claim.Version != command.Version) return Result<ClaimDto>.Conflict(Stale.Message($"The claim {ClaimWords.Number(claim.Id)}"));
         if (claim.Status != ClaimStatus.Draft) return Result<ClaimDto>.Conflict("Only a draft claim can be changed.");
         claim.Edit(command.Input.Purpose, [.. command.Input.Lines.Select(l => l.ToDetails())], [.. await categories.ListAsync(new CategoriesOfCompanySpec(company), ct)],
-            DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
+            Core.Rules.LatestDate(clock.GetUtcNow()));
         await claims.UpdateAsync(claim, ct);
         return await new ClaimReader(employees, access).DtoAsync(claim, ct);
     }

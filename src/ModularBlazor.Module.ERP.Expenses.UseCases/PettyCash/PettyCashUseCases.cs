@@ -135,7 +135,7 @@ public sealed class MoveFloatHandler(
         if (petty is null) return Result<FloatDto>.NotFound($"There is no float {command.Code} in {command.Company}.");
         if (petty.Version != command.Version) return Result<FloatDto>.Conflict(Stale.Message($"The float {petty.Code}"));
         var now = clock.GetUtcNow();
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var today = Core.Rules.LatestDate(now);
         var all = (IReadOnlyCollection<ExpenseCategory>)[.. await categories.ListAsync(new CategoriesOfCompanySpec(company), ct)];
 
         PettyCashVoucher voucher;

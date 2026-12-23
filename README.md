@@ -87,3 +87,17 @@ dotnet run --project tests/ModularBlazor.Module.ERP.Expenses.Admin.Tests
 - **Excel** (`erp-expenses.export`): each report downloads as a workbook (spending has two sheets: by category and month, by employee), in English or Arabic by the user's language. `GET /api/erp-expenses/reports/{company}/spending[/export]?year=` and `/floats[/export]`.
 - **`erp-expenses.claim-posted.v1`**: published when Finance books a claim (company, claim id and number, the claim's day, currency, entry number, send number as `Version`, total, and per category its total; never a line, a description or an employee). Reporting keeps it for its *Expenses* dashboard tile (needs `erp-expenses.claims.read` too). A repeated answer from Finance publishes nothing twice.
 - **Replay** (`erp-expenses.replay`): `POST /api/erp-expenses/reports/{company}/replay` sends the event again for every booked claim, for a Reporting that joined later; a copy that holds the version ignores it. Petty cash vouchers send no event for Reporting.
+
+### X5: what the Suite walk showed
+
+The module was run in the Suite playground (claim, second-person approval, send to Finance, payment, a float topped up, spent and counted, reports, replay, Reporting's tile). Entries were as expected: claim 100 + VAT 14 against employee payables 114; payment 114 against the bank; a spend 50 + 7 against the float; a short count of 3 against *cash over and short*. Three fixes came out of it:
+
+- **Dates: the latest allowed day is tomorrow by the UTC clock.** The date fields default to the browser's today; for people east of UTC (Egypt) that is already tomorrow on the server, and the claim was refused as "in the future". The same rule now applies to claim lines, payments and float vouchers.
+- **Finance's answer no longer changes a float's version.** A person spending or counting right after Finance answered got "changed by someone else". Only a person's changes bump the version now.
+- **"Approved by / Rejected by"** showed the wrong label on booked and paid claims.
+
+Owner notes:
+
+- **The employee copy fills from HR's `employee-changed` event, and HR has no replay.** In a company whose employees existed before Expenses was added, the list stays empty until each employee is saved again in HR (or HR gets a replay endpoint). Re-saving the employee is enough.
+- The claim card shows who wrote, submitted and decided as a user id, not a name (names live in Identity; no module here reads them). Left as is.
+- The posting rules (Finance, per document type and role) must exist before the first claim is sent: see the table above.

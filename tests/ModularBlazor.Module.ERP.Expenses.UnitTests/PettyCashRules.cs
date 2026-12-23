@@ -115,6 +115,29 @@ public sealed class PettyCashRules
     }
 
     [Fact]
+    public void FinancesAnswerLeavesTheVersionAloneSoTheNextClickIsNotRefused()
+    {
+        var item = Float(1_000m, 0m);
+        var v = item.Replenish(100m, Today, "cash", null, Today, "ann", Now);
+        var before = item.Version;
+
+        item.VoucherBooked(v.Number, 1, "JE-1").ShouldBeTrue();
+        item.Version.ShouldBe(before);
+
+        var w = item.Replenish(50m, Today, "cash", null, Today, "ann", Now);
+        item.VoucherRefused(w.Number, 1, "no-rule", "No posting rule").ShouldBeTrue();
+        item.Version.ShouldBe(before + 1);
+    }
+
+    [Fact]
+    public void ThePeopleEastOfUtcMayEnterTheirOwnToday()
+    {
+        var late = new DateTimeOffset(2026, 12, 23, 22, 30, 0, TimeSpan.Zero);
+        Core.Rules.LatestDate(late).ShouldBe(new DateOnly(2026, 12, 24));
+        Core.Rules.LatestDate(late.AddDays(1)).ShouldBe(new DateOnly(2026, 12, 25));
+    }
+
+    [Fact]
     public void AVouchersEntryIsAmountsByRoleAndAShortCountTakesTheOtherSide()
     {
         var item = Float(1_000m, 500m);
