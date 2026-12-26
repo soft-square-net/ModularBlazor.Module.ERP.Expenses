@@ -56,7 +56,7 @@ public sealed class ClaimTests(PostgreSqlDatabase database) : IClassFixture<Post
     private static CompanyDirectory Companies(ExpensesDbContext c) => new(Repo<CompanyCopy>(c), new NoCompanies());
 
     private static ClaimInput Input(string purpose = "Cairo trip", decimal amount = 100m) =>
-        new(purpose, [new ClaimLineInput(new DateOnly(2027, 3, 10), "travel", "Taxi", amount, 14m, null)]);
+        new(purpose, [new ClaimLineInput(new DateOnly(2027, 3, 10), "travel", "Taxi", amount, 14m, null, null)]);
 
     private static async Task<ClaimDto> CreateAsync(ExpensesDbContext c, string user, ClaimInput? input = null) =>
         (await new CreateClaimHandler(Repo<ExpenseClaim>(c), Repo<ExpenseCategory>(c), Repo<EmployeeCopy>(c), Companies(c), new Access(user), new Clock())
@@ -157,7 +157,7 @@ public sealed class ClaimTests(PostgreSqlDatabase database) : IClassFixture<Post
 
         var left = await create.Handle(new CreateClaimCommand("HQ", "E-002", Input()), Ct);
         var unknown = await create.Handle(new CreateClaimCommand("HQ", "E-099", Input()), Ct);
-        var meals = new ClaimInput("Lunch", [new ClaimLineInput(new DateOnly(2027, 3, 10), "MEALS", null, 80m, 0m, null)]);
+        var meals = new ClaimInput("Lunch", [new ClaimLineInput(new DateOnly(2027, 3, 10), "MEALS", null, 80m, 0m, null, null)]);
 
         left.Status.ShouldBe(ResultStatus.Conflict);
         unknown.Status.ShouldBe(ResultStatus.NotFound);

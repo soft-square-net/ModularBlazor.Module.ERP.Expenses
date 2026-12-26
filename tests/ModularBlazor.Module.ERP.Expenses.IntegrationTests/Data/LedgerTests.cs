@@ -58,7 +58,7 @@ public sealed class LedgerTests(PostgreSqlDatabase database) : IClassFixture<Pos
         await context.SaveChangesAsync(Ct);
         var directory = new CompanyDirectory(Repo<CompanyCopy>(context), new NoCompanies());
         var created = (await new CreateClaimHandler(Repo<ExpenseClaim>(context), Repo<ExpenseCategory>(context), Repo<EmployeeCopy>(context), directory, new Access("ann"), new Clock())
-            .Handle(new CreateClaimCommand("HQ", "E-001", new ClaimInput("Cairo trip", [new ClaimLineInput(new DateOnly(2027, 3, 10), "TRAVEL", "Taxi", 114m, 14m, null)])), Ct)).Value;
+            .Handle(new CreateClaimCommand("HQ", "E-001", new ClaimInput("Cairo trip", [new ClaimLineInput(new DateOnly(2027, 3, 10), "TRAVEL", "Taxi", 114m, 14m, null, null)])), Ct)).Value;
         MoveClaimHandler Move(string user) => new(Repo<ExpenseClaim>(context), Repo<EmployeeCopy>(context), new Access(user), new Clock());
         var submitted = (await Move("ann").Handle(new MoveClaimCommand("HQ", created.Id, created.Version, ClaimStep.Submit), Ct)).Value;
         var approved = (await Move("bob").Handle(new MoveClaimCommand("HQ", created.Id, submitted.Version, ClaimStep.Approve), Ct)).Value;
@@ -77,7 +77,7 @@ public sealed class LedgerTests(PostgreSqlDatabase database) : IClassFixture<Pos
         var claim = await context.Claims.AsNoTracking().SingleAsync(Ct);
         var document = new DocumentRef(module, documentType, $"HQ:{claim.Id}", version);
         if (booked is not null)
-            await new EntryPostedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context), EventsOf(context)).HandleAsync(Envelope(ExpensesEvents.EntryPosted, new EntryPosted(document, "HQ", booked, new DateOnly(2027, 3, 15))), Ct);
+            await new EntryPostedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context), Repo<ExpenseCategory>(context), EventsOf(context)).HandleAsync(Envelope(ExpensesEvents.EntryPosted, new EntryPosted(document, "HQ", booked, new DateOnly(2027, 3, 15))), Ct);
         else
             await new PostingRejectedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context)).HandleAsync(Envelope(ExpensesEvents.PostingRejected, new PostingRejected(document, "HQ", "no-rule", refusal!)), Ct);
         await context.SaveChangesAsync(Ct);

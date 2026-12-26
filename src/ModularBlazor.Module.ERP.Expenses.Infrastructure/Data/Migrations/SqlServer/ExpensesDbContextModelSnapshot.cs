@@ -489,6 +489,10 @@ namespace ModularBlazor.Module.ERP.Expenses.Infrastructure.Data.Migrations.SqlSe
                             b1.Property<int>("Number")
                                 .HasColumnType("int");
 
+                            b1.Property<string>("ProjectCode")
+                                .HasMaxLength(20)
+                                .HasColumnType("nvarchar(20)");
+
                             b1.Property<string>("ReceiptRef")
                                 .HasMaxLength(100)
                                 .HasColumnType("nvarchar(100)");

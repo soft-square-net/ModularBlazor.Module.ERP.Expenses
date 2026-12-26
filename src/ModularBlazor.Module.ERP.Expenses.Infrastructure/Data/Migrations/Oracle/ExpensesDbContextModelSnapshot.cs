@@ -489,6 +489,10 @@ namespace ModularBlazor.Module.ERP.Expenses.Infrastructure.Data.Migrations.Oracl
                             b1.Property<int>("Number")
                                 .HasColumnType("NUMBER(10)");
 
+                            b1.Property<string>("ProjectCode")
+                                .HasMaxLength(20)
+                                .HasColumnType("NVARCHAR2(20)");
+
                             b1.Property<string>("ReceiptRef")
                                 .HasMaxLength(100)
                                 .HasColumnType("NVARCHAR2(100)");

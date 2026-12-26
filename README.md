@@ -2,7 +2,7 @@
 
 Expenses for the ModularBlazor ERP: expense claims and petty cash, booked through Finance. See `erp-architecture-plan.md`, phase 12 (slices X0 to X5).
 
-**Status: X4 (module version 0.5.0).** Expense categories and claims, booked and paid through Finance, petty cash floats, and reports. X0 gave the module, the company copy from MasterData and the employee copy from HR (`erp-hr.employee-changed.v1`).
+**Status: P3 addition (module version 0.6.0).** Expense categories and claims, booked and paid through Finance, petty cash floats, and reports. X0 gave the module, the company copy from MasterData and the employee copy from HR (`erp-hr.employee-changed.v1`).
 
 ### X1: categories and claims
 
@@ -87,6 +87,10 @@ dotnet run --project tests/ModularBlazor.Module.ERP.Expenses.Admin.Tests
 - **Excel** (`erp-expenses.export`): each report downloads as a workbook (spending has two sheets: by category and month, by employee), in English or Arabic by the user's language. `GET /api/erp-expenses/reports/{company}/spending[/export]?year=` and `/floats[/export]`.
 - **`erp-expenses.claim-posted.v1`**: published when Finance books a claim (company, claim id and number, the claim's day, currency, entry number, send number as `Version`, total, and per category its total; never a line, a description or an employee). Reporting keeps it for its *Expenses* dashboard tile (needs `erp-expenses.claims.read` too). A repeated answer from Finance publishes nothing twice.
 - **Replay** (`erp-expenses.replay`): `POST /api/erp-expenses/reports/{company}/replay` sends the event again for every booked claim, for a Reporting that joined later; a copy that holds the version ignores it. Petty cash vouchers send no event for Reporting.
+
+### A project on a claim line (Projects P3, 0.6.0)
+
+A claim line has an optional **project code** (a Projects module project, up to 20 letters, digits or hyphens, in capitals; this module does not check it). The claim's posting request then has one `expense-{category}` line **per category and project**, the project as the line's **cost centre**, so Finance's ledger can be read by project. `erp-expenses.claim-posted.v1` gains an optional `Projects` list (project code and amount without the reclaimed VAT); Projects keeps it for its costs screen. The claim form and card have a *Project* column. Existing claims have no project and are unchanged (a new nullable column, one migration per database).
 
 ### X5: what the Suite walk showed
 

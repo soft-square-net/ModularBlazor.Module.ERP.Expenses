@@ -3090,6 +3090,9 @@ namespace ModularBlazor.Module.ERP.Expenses.Client
         [System.Text.Json.Serialization.JsonPropertyName("receiptRef")]
         public string? ReceiptRef { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("projectCode")]
+        public string? ProjectCode { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -3123,6 +3126,9 @@ namespace ModularBlazor.Module.ERP.Expenses.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("receiptRef")]
         public string? ReceiptRef { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("projectCode")]
+        public string? ProjectCode { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

@@ -1,4 +1,5 @@
 using soft.square.net.WebApi.Contracts.Messaging;
+using ModularBlazor.Module.ERP.Expenses.Core.CategoryAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.ClaimAggregate;
 using ModularBlazor.Module.ERP.Expenses.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Expenses.UseCases.Companies;
@@ -17,7 +18,7 @@ public sealed record ReplayDto(string Company, IReadOnlyList<ReplayCount> Sent);
 /// </summary>
 public sealed record ReplayCommand(string Company) : ICommand<Result<ReplayDto>>;
 
-public sealed class ReplayHandler(IRepository<ExpenseClaim> claims, CompanyDirectory companies, IIntegrationEvents events) : ICommandHandler<ReplayCommand, Result<ReplayDto>>
+public sealed class ReplayHandler(IRepository<ExpenseClaim> claims, IReadRepository<ExpenseCategory> categories, CompanyDirectory companies, IIntegrationEvents events) : ICommandHandler<ReplayCommand, Result<ReplayDto>>
 {
     internal const int PageSize = 100;
 
@@ -26,12 +27,13 @@ public sealed class ReplayHandler(IRepository<ExpenseClaim> claims, CompanyDirec
         var company = await companies.FindAsync(command.Company, ct);
         if (!company.IsSuccess) return company.As<CompanyCopy, ReplayDto>();
         var sent = 0;
+        var kinds = (await categories.ListAsync(new CategoriesOfCompanySpec(company.Value.Code), ct)).ToList();
         for (var skip = 0; ; skip += PageSize)
         {
             var batch = await claims.ListAsync(new BookedClaimsOfCompanySpec(company.Value.Code, skip, PageSize), ct);
             foreach (var claim in batch)
             {
-                LedgerRequests.PublishPosted(events, claim);
+                LedgerRequests.PublishPosted(events, claim, kinds);
                 sent++;
             }
             await claims.SaveChangesAsync(ct); // publishing writes outbox rows into the context; no claim changed

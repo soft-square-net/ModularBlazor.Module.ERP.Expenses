@@ -62,7 +62,7 @@
       @if (claim.Lines.Count > 0)
       {
         <table class="rp-table" id="rp-claim-lines">
-          <thead><tr><th>#</th><th>@L["Date"]</th><th>@L["Category"]</th><th>@L["Description"]</th><th>@L["Receipt"]</th><th class="rp-num">@L["VAT"]</th><th class="rp-num">@L["Amount"]</th></tr></thead>
+          <thead><tr><th>#</th><th>@L["Date"]</th><th>@L["Category"]</th><th>@L["Description"]</th><th>@L["Receipt"]</th><th>@L["Project"]</th><th class="rp-num">@L["VAT"]</th><th class="rp-num">@L["Amount"]</th></tr></thead>
           <tbody>
             @foreach (var l in claim.Lines)
             {
@@ -72,6 +72,7 @@
                 <td>@CategoryName(l.CategoryCode)</td>
                 <td>@(l.Description ?? "-")</td>
                 <td><bdi dir="ltr">@(l.ReceiptRef ?? "-")</bdi></td>
+                <td><bdi dir="ltr">@(l.ProjectCode ?? "-")</bdi></td>
                 <td class="rp-num"><bdi dir="ltr">@Money(l.VatAmount)</bdi></td>
                 <td class="rp-num"><bdi dir="ltr">@Money(l.Amount)</bdi></td>
               </tr>
@@ -181,7 +182,7 @@
           <label class="rp-field">@L["Purpose"]<input id="rp-c-purpose" class="mud-input-slot" dir="auto" required maxlength="200" @bind="f.Purpose" /></label>
         </div>
         <table class="rp-table" id="rp-form-lines">
-          <thead><tr><th>@L["Date"]</th><th>@L["Category"]</th><th>@L["Description"]</th><th>@L["Receipt"]</th><th>@L["VAT"]</th><th>@L["Amount"]</th><th></th></tr></thead>
+          <thead><tr><th>@L["Date"]</th><th>@L["Category"]</th><th>@L["Description"]</th><th>@L["Receipt"]</th><th>@L["Project"]</th><th>@L["VAT"]</th><th>@L["Amount"]</th><th></th></tr></thead>
           <tbody>
             @for (var i = 0; i < f.Lines.Count; i++)
             {
@@ -200,6 +201,7 @@
                 </td>
                 <td><input class="mud-input-slot rp-l-description" dir="auto" maxlength="200" @bind="line.Description" /></td>
                 <td><input class="mud-input-slot rp-l-receipt" dir="ltr" maxlength="100" @bind="line.ReceiptRef" /></td>
+                <td><input class="mud-input-slot rp-l-project" dir="ltr" maxlength="20" @bind="line.ProjectCode" /></td>
                 <td><input type="number" step="0.01" min="0" class="mud-input-slot rp-l-vat" dir="ltr" @bind="line.VatAmount" /></td>
                 <td><input type="number" step="0.01" min="0.01" class="mud-input-slot rp-l-amount" dir="ltr" required @bind="line.Amount" /></td>
                 <td class="rp-row-actions-cell"><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small rp-l-remove" @onclick="() => f.Lines.RemoveAt(index)">@L["Remove"]</button></td>
@@ -232,6 +234,7 @@
     public string? CategoryCode { get; set; }
     public string? Description { get; set; }
     public string? ReceiptRef { get; set; }
+    public string? ProjectCode { get; set; }
     public decimal? VatAmount { get; set; } = 0m;
     public decimal? Amount { get; set; }
   }
@@ -383,7 +386,7 @@
       Id = c.Id, Version = c.Version, EmployeeNumber = c.EmployeeNumber, Purpose = c.Purpose,
       Lines = [.. c.Lines.Select(l => new LineForm
       {
-        Date = l.Date.ToDateTime(TimeOnly.MinValue), CategoryCode = l.CategoryCode, Description = l.Description, ReceiptRef = l.ReceiptRef, VatAmount = l.VatAmount, Amount = l.Amount
+        Date = l.Date.ToDateTime(TimeOnly.MinValue), CategoryCode = l.CategoryCode, Description = l.Description, ReceiptRef = l.ReceiptRef, ProjectCode = l.ProjectCode, VatAmount = l.VatAmount, Amount = l.Amount
       })]
     };
   }
@@ -396,7 +399,7 @@
       Purpose = f.Purpose,
       Lines = [.. f.Lines.Select(l => new ClaimLineInput
       {
-        Date = DateOnly.FromDateTime(l.Date ?? DateTime.Today), CategoryCode = l.CategoryCode, Description = l.Description, ReceiptRef = l.ReceiptRef, VatAmount = l.VatAmount ?? 0m, Amount = l.Amount ?? 0m
+        Date = DateOnly.FromDateTime(l.Date ?? DateTime.Today), CategoryCode = l.CategoryCode, Description = l.Description, ReceiptRef = l.ReceiptRef, ProjectCode = l.ProjectCode, VatAmount = l.VatAmount ?? 0m, Amount = l.Amount ?? 0m
       })]
     };
     var saved = await RunAsync(async () =>

@@ -34,7 +34,7 @@ public enum LedgerStatus
 }
 
 /// <summary>What is typed on one line of a claim.</summary>
-public sealed record ClaimLineDetails(DateOnly Date, string? CategoryCode, string? Description, decimal Amount, decimal VatAmount, string? ReceiptRef);
+public sealed record ClaimLineDetails(DateOnly Date, string? CategoryCode, string? Description, decimal Amount, decimal VatAmount, string? ReceiptRef, string? ProjectCode = null);
 
 /// <summary>One expense on a claim. <c>Amount</c> is what was paid, VAT included; <c>VatAmount</c> is the VAT part of it.</summary>
 public sealed class ClaimLine
@@ -42,8 +42,9 @@ public sealed class ClaimLine
     private ClaimLine() { } // EF Core
 
     internal ClaimLine(int number, ClaimLineDetails d, string categoryCode) =>
-        (Number, Date, CategoryCode, Description, Amount, VatAmount, ReceiptRef) =
-        (number, d.Date, categoryCode, Rules.Text(d.Description, Rules.DescriptionMaxLength, "description"), d.Amount, d.VatAmount, Rules.Text(d.ReceiptRef, Rules.ReceiptMaxLength, "receipt reference"));
+        (Number, Date, CategoryCode, Description, Amount, VatAmount, ReceiptRef, ProjectCode) =
+        (number, d.Date, categoryCode, Rules.Text(d.Description, Rules.DescriptionMaxLength, "description"), d.Amount, d.VatAmount, Rules.Text(d.ReceiptRef, Rules.ReceiptMaxLength, "receipt reference"),
+         string.IsNullOrWhiteSpace(d.ProjectCode) ? null : Rules.Code(d.ProjectCode, Rules.ProjectCodeMaxLength));
 
     public int Id { get; private set; }
     public int Number { get; private set; }
@@ -53,6 +54,9 @@ public sealed class ClaimLine
     public decimal Amount { get; private set; }
     public decimal VatAmount { get; private set; }
     public string? ReceiptRef { get; private set; }
+
+    /// <summary>The Projects module's project this cost belongs to; this module keeps only the code and does not check it.</summary>
+    public string? ProjectCode { get; private set; }
 }
 
 /// <summary>

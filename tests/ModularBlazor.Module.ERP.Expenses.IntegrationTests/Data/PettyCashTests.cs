@@ -142,7 +142,7 @@ public sealed class PettyCashTests(PostgreSqlDatabase database) : IClassFixture<
     {
         await using var context = await WithCompanyAsync(database, "petty4");
         var put = (await MoveAsync(context, await NewFloatAsync(context), VoucherAction.Replenish, put: new ReplenishInput(300m, Today, "cash", null))).Value;
-        var posted = new EntryPostedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context), EventsOf(context));
+        var posted = new EntryPostedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context), Repo<ExpenseCategory>(context), EventsOf(context));
         var rejected = new PostingRejectedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context));
         var document = new DocumentRef("erp-expenses", "petty-cash-replenish", "HQ:CASH-1:1", 1);
 
@@ -173,7 +173,7 @@ public sealed class PettyCashTests(PostgreSqlDatabase database) : IClassFixture<
     {
         await using var context = await WithCompanyAsync(database, "petty5");
         await MoveAsync(context, await NewFloatAsync(context), VoucherAction.Replenish, put: new ReplenishInput(300m, Today, "cash", null));
-        var posted = new EntryPostedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context), EventsOf(context));
+        var posted = new EntryPostedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context), Repo<ExpenseCategory>(context), EventsOf(context));
 
         await posted.HandleAsync(Envelope(ExpensesEvents.EntryPosted, new EntryPosted(new DocumentRef("erp-payroll", "petty-cash-replenish", "HQ:CASH-1:1", 1), "HQ", "JE-X", Today)), Ct);
         await posted.HandleAsync(Envelope(ExpensesEvents.EntryPosted, new EntryPosted(new DocumentRef("erp-expenses", "petty-cash-replenish", "OTHER:CASH-1:1", 1), "HQ", "JE-Y", Today)), Ct);

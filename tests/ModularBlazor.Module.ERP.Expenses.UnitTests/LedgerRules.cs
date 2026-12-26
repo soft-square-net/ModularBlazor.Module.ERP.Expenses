@@ -41,6 +41,20 @@ public sealed class LedgerRules
     }
 
     [Fact]
+    public void ALineThatNamesAProjectIsItsOwnPostingLineWithTheProjectAsCostCentreAndCountsForTheProject()
+    {
+        var claim = ExpenseClaim.Create("HQ", "E-001", "EGP", "Trip", "ann", Now);
+        claim.Edit("Trip", [new(Today, "TRAVEL", "Taxi", 114m, 14m, null, "web-1"), new(Today, "TRAVEL", "Train", 50m, 0m, null), new(Today, "MEALS", "Lunch", 80m, 10m, null, "WEB-1")], Categories, Today);
+
+        var lines = LedgerRequests.ClaimLines(claim, Categories);
+
+        lines.Select(l => (l.Role, l.Amount, l.CostCentre)).ToArray().ShouldBe(
+            [("expense-meals", 80m, "WEB-1"), ("expense-travel", 50m, null), ("expense-travel", 100m, "WEB-1"), ("input-vat", 14m, null), ("employee-payable", 244m, null)]);
+        LedgerRequests.ProjectCosts(claim, Categories).ShouldBe([new ProjectAmount("WEB-1", 180m)]);
+        Should.Throw<DomainException>(() => ExpenseClaim.Create("HQ", "E-001", "EGP", "Trip", "ann", Now).Edit("x", [new(Today, "TRAVEL", "Taxi", 1m, 0m, null, "bad code!")], Categories, Today)).Message.ShouldContain("A code is 1 to 20");
+    }
+
+    [Fact]
     public void AnUnknownCategoryKeepsItsVatInTheExpense()
     {
         var lines = LedgerRequests.ClaimLines(Approved(), []);

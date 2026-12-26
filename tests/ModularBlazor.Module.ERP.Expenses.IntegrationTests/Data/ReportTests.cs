@@ -63,7 +63,7 @@ public sealed class ReportTests(PostgreSqlDatabase database) : IClassFixture<Pos
         foreach (var lines in new[] { new[] { ("TRAVEL", 100m), ("MEALS", 60m) }, new[] { ("TRAVEL", 40m) } })
         {
             var created = (await new CreateClaimHandler(Repo<ExpenseClaim>(context), Repo<ExpenseCategory>(context), Repo<EmployeeCopy>(context), Companies(context), new Access("ann"), new Clock())
-                .Handle(new CreateClaimCommand("HQ", "E-001", new ClaimInput("Trip", [.. lines.Select(l => new ClaimLineInput(new DateOnly(2027, 3, 10), l.Item1, "x", l.Item2, 0m, null))])), Ct)).Value;
+                .Handle(new CreateClaimCommand("HQ", "E-001", new ClaimInput("Trip", [.. lines.Select(l => new ClaimLineInput(new DateOnly(2027, 3, 10), l.Item1, "x", l.Item2, 0m, null, null))])), Ct)).Value;
             MoveClaimHandler Move(string user) => new(Repo<ExpenseClaim>(context), Repo<EmployeeCopy>(context), new Access(user), new Clock());
             var submitted = (await Move("ann").Handle(new MoveClaimCommand("HQ", created.Id, created.Version, ClaimStep.Submit), Ct)).Value;
             claims.Add((await Move("bob").Handle(new MoveClaimCommand("HQ", created.Id, submitted.Version, ClaimStep.Approve), Ct)).Value);
@@ -105,7 +105,7 @@ public sealed class ReportTests(PostgreSqlDatabase database) : IClassFixture<Pos
         var before = await context.Set<OutboxMessage>().Select(m => m.Id).ToListAsync(Ct);
         var poster = new PostClaimHandler(Repo<ExpenseClaim>(context), Repo<ExpenseCategory>(context), Repo<EmployeeCopy>(context), new Access("carl"), EventsOf(context));
         await poster.Handle(new PostClaimCommand("HQ", claims[0].Id, claims[0].Version), Ct);
-        var handler = new EntryPostedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context), EventsOf(context));
+        var handler = new EntryPostedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context), Repo<ExpenseCategory>(context), EventsOf(context));
         var document = new DocumentRef("erp-expenses", "expense-claim", $"HQ:{claims[0].Id}", 1);
 
         await handler.HandleAsync(Envelope(new EntryPosted(document, "HQ", "JE-5", new DateOnly(2027, 3, 15))), Ct);
@@ -119,18 +119,55 @@ public sealed class ReportTests(PostgreSqlDatabase database) : IClassFixture<Pos
     }
 
     [Fact]
+    public async Task AClaimWithProjectLinesAsksForTheCostCentreAndPublishesTheCostPerProject()
+    {
+        var (context, _) = await TwoApprovedAsync(database, "projectcost");
+        await using var _c = context;
+        var day = new DateOnly(2027, 3, 10);
+        var created = (await new CreateClaimHandler(Repo<ExpenseClaim>(context), Repo<ExpenseCategory>(context), Repo<EmployeeCopy>(context), Companies(context), new Access("ann"), new Clock())
+            .Handle(new CreateClaimCommand("HQ", "E-001", new ClaimInput("Site visit", [
+                new ClaimLineInput(day, "TRAVEL", "Taxi", 114m, 14m, null, "web-1"),
+                new ClaimLineInput(day, "TRAVEL", "Train", 50m, 0m, null, null),
+                new ClaimLineInput(day, "MEALS", "Lunch", 30m, 0m, null, "WEB-1")])), Ct)).Value;
+        created.Lines.Select(l => l.ProjectCode).ToArray().ShouldBe(["WEB-1", null, "WEB-1"]);
+        MoveClaimHandler Move(string user) => new(Repo<ExpenseClaim>(context), Repo<EmployeeCopy>(context), new Access(user), new Clock());
+        var submitted = (await Move("ann").Handle(new MoveClaimCommand("HQ", created.Id, created.Version, ClaimStep.Submit), Ct)).Value;
+        var approved = (await Move("bob").Handle(new MoveClaimCommand("HQ", created.Id, submitted.Version, ClaimStep.Approve), Ct)).Value;
+        var before = await context.Set<OutboxMessage>().Select(m => m.Id).ToListAsync(Ct);
+        await new PostClaimHandler(Repo<ExpenseClaim>(context), Repo<ExpenseCategory>(context), Repo<EmployeeCopy>(context), new Access("carl"), EventsOf(context))
+            .Handle(new PostClaimCommand("HQ", approved.Id, approved.Version), Ct);
+
+        var request = await RequestSinceAsync(context, before);
+        request.Lines.Where(l => l.Role.StartsWith("expense-")).Select(l => (l.Role, l.Amount, l.CostCentre)).ToArray()
+            .ShouldBe([("expense-meals", 30m, "WEB-1"), ("expense-travel", 50m, null), ("expense-travel", 100m, "WEB-1")]);
+
+        await new EntryPostedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context), Repo<ExpenseCategory>(context), EventsOf(context))
+            .HandleAsync(Envelope(new EntryPosted(new DocumentRef("erp-expenses", "expense-claim", $"HQ:{approved.Id}", 1), "HQ", "JE-9", day)), Ct);
+        await context.SaveChangesAsync(Ct);
+        var posted = (await PostedSinceAsync(context, before)).ShouldHaveSingleItem();
+        posted.Projects!.ShouldHaveSingleItem().ShouldBe(new ProjectAmount("WEB-1", 130m));   // the VAT of travel is reclaimed, so 100 + 30
+    }
+
+    private static async Task<PostingRequested> RequestSinceAsync(ExpensesDbContext context, List<Guid> before)
+    {
+        context.ChangeTracker.Clear();
+        var row = await context.Set<OutboxMessage>().Where(m => !before.Contains(m.Id) && m.Type == ExpensesEvents.PostingRequested).SingleAsync(Ct);
+        return JsonSerializer.Deserialize<IntegrationEnvelope>(row.Envelope, IntegrationEnvelope.JsonOptions)!.DataAs<PostingRequested>();
+    }
+
+    [Fact]
     public async Task AReplaySendsTheEventAgainForEveryBookedClaimOnly()
     {
         var (context, claims) = await TwoApprovedAsync(database, "report3");
         await using var _ = context;
         var poster = new PostClaimHandler(Repo<ExpenseClaim>(context), Repo<ExpenseCategory>(context), Repo<EmployeeCopy>(context), new Access("carl"), EventsOf(context));
         await poster.Handle(new PostClaimCommand("HQ", claims[0].Id, claims[0].Version), Ct);
-        await new EntryPostedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context), EventsOf(context))
+        await new EntryPostedHandler(Repo<ExpenseClaim>(context), Repo<PettyCashFloat>(context), Repo<ExpenseCategory>(context), EventsOf(context))
             .HandleAsync(Envelope(new EntryPosted(new DocumentRef("erp-expenses", "expense-claim", $"HQ:{claims[0].Id}", 1), "HQ", "JE-5", new DateOnly(2027, 3, 15))), Ct);
         await context.SaveChangesAsync(Ct);
         var before = await context.Set<OutboxMessage>().Select(m => m.Id).ToListAsync(Ct);
 
-        var replay = (await new ReplayHandler(Repo<ExpenseClaim>(context), Companies(context), EventsOf(context)).Handle(new ReplayCommand("hq"), Ct)).Value;
+        var replay = (await new ReplayHandler(Repo<ExpenseClaim>(context), Repo<ExpenseCategory>(context), Companies(context), EventsOf(context)).Handle(new ReplayCommand("hq"), Ct)).Value;
 
         replay.Sent.ShouldHaveSingleItem().ShouldBe(new ReplayCount(ExpensesEvents.ClaimPosted, 1));
         (await PostedSinceAsync(context, before)).ShouldHaveSingleItem().ClaimId.ShouldBe(claims[0].Id);

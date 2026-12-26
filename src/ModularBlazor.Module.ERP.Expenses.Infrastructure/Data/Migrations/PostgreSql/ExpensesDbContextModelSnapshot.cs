@@ -489,6 +489,10 @@ namespace ModularBlazor.Module.ERP.Expenses.Infrastructure.Data.Migrations.Postg
                             b1.Property<int>("Number")
                                 .HasColumnType("integer");
 
+                            b1.Property<string>("ProjectCode")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
                             b1.Property<string>("ReceiptRef")
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)");

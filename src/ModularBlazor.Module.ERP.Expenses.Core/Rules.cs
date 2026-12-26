@@ -14,6 +14,7 @@ public static class Rules
     public const int CodeMaxLength = 20;
     public const int DescriptionMaxLength = 200;
     public const int ReceiptMaxLength = 100;
+    public const int ProjectCodeMaxLength = 20;
     public const int ReasonMaxLength = 500;
     public const int PurposeMaxLength = 200;
 

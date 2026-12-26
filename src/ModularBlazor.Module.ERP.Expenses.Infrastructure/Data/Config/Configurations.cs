@@ -88,6 +88,7 @@ public sealed class ExpenseClaimConfiguration : IEntityTypeConfiguration<Expense
             line.Property(l => l.CategoryCode).HasMaxLength(Rules.CodeMaxLength);
             line.Property(l => l.Description).HasMaxLength(Rules.DescriptionMaxLength);
             line.Property(l => l.ReceiptRef).HasMaxLength(Rules.ReceiptMaxLength);
+            line.Property(l => l.ProjectCode).HasMaxLength(Rules.ProjectCodeMaxLength);
             line.Property(l => l.Amount).HasPrecision(18, 2);
             line.Property(l => l.VatAmount).HasPrecision(18, 2);
             line.HasIndex("ClaimId", nameof(ClaimLine.Number)).IsUnique();

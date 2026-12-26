@@ -27,9 +27,9 @@ public static class ClaimWords
     };
 }
 
-public sealed record ClaimLineDto(int Number, DateOnly Date, string CategoryCode, string? Description, decimal Amount, decimal VatAmount, string? ReceiptRef)
+public sealed record ClaimLineDto(int Number, DateOnly Date, string CategoryCode, string? Description, decimal Amount, decimal VatAmount, string? ReceiptRef, string? ProjectCode)
 {
-    public static ClaimLineDto Of(ClaimLine l) => new(l.Number, l.Date, l.CategoryCode, l.Description, l.Amount, l.VatAmount, l.ReceiptRef);
+    public static ClaimLineDto Of(ClaimLine l) => new(l.Number, l.Date, l.CategoryCode, l.Description, l.Amount, l.VatAmount, l.ReceiptRef, l.ProjectCode);
 }
 
 /// <param name="Status">The phase: draft, submitted, rejected, approved, posted (booked in Finance) or paid.</param>
@@ -55,9 +55,9 @@ public sealed record ClaimDto(
 public sealed record PagedClaimsDto(IReadOnlyList<ClaimSummaryDto> Items, int Total);
 
 /// <summary>One line as typed. The category code, date and amounts are checked by the claim.</summary>
-public sealed record ClaimLineInput(DateOnly Date, string? CategoryCode, string? Description, decimal Amount, decimal VatAmount, string? ReceiptRef)
+public sealed record ClaimLineInput(DateOnly Date, string? CategoryCode, string? Description, decimal Amount, decimal VatAmount, string? ReceiptRef, string? ProjectCode)
 {
-    internal ClaimLineDetails ToDetails() => new(Date, CategoryCode, Description, Amount, VatAmount, ReceiptRef);
+    internal ClaimLineDetails ToDetails() => new(Date, CategoryCode, Description, Amount, VatAmount, ReceiptRef, ProjectCode);
 }
 
 public sealed record ClaimInput(string? Purpose, IReadOnlyList<ClaimLineInput> Lines);

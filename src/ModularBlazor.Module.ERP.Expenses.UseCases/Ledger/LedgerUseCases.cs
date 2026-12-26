@@ -90,11 +90,18 @@ public static class LedgerRequests
     }
 
     /// <summary>Publishes the booked claim's totals per category (for Reporting's dashboard). The platform saves it with the inbox row.</summary>
-    public static void PublishPosted(IIntegrationEvents events, ExpenseClaim claim) =>
+    public static void PublishPosted(IIntegrationEvents events, ExpenseClaim claim, IReadOnlyCollection<ExpenseCategory> categories) =>
         events.Publish(ExpensesEvents.ClaimPosted,
             new ClaimPosted(claim.CompanyCode, claim.Id, Claims.ClaimWords.Number(claim.Id), claim.LedgerDate, claim.Currency, claim.LedgerEntry ?? "", claim.LedgerAttempt, claim.Total,
-                [.. claim.Lines.GroupBy(l => l.CategoryCode).OrderBy(g => g.Key).Select(g => new CategoryAmount(g.Key, g.Sum(l => l.Amount)))]),
+                [.. claim.Lines.GroupBy(l => l.CategoryCode).OrderBy(g => g.Key).Select(g => new CategoryAmount(g.Key, g.Sum(l => l.Amount)))],
+                ProjectCosts(claim, categories)),
             $"claim-posted:{claim.CompanyCode}:{claim.Id}");
+
+    /// <summary>What each project's lines cost the company: the amount without the VAT that is reclaimed (the same figure as the posting line). Nothing for a claim without projects.</summary>
+    public static IReadOnlyList<ProjectAmount> ProjectCosts(ExpenseClaim claim, IReadOnlyCollection<ExpenseCategory> categories) =>
+        [.. claim.Lines.Where(l => l.ProjectCode is not null).GroupBy(l => l.ProjectCode!).OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => new ProjectAmount(g.Key, g.Sum(l => l.Amount - (categories.FirstOrDefault(c => c.Code == l.CategoryCode)?.VatReclaimable == true ? l.VatAmount : 0m))))
+            .Where(p => p.Amount != 0)];
 
     public static string IdOf(ExpenseClaim claim) => $"{claim.CompanyCode}:{claim.Id}";
 
@@ -107,12 +114,13 @@ public static class LedgerRequests
     {
         var lines = new List<PostingLine>();
         var vat = 0m;
-        foreach (var group in claim.Lines.GroupBy(l => l.CategoryCode).OrderBy(g => g.Key))
+        // One line per category and project: a line that names a project carries it as the posting line's cost centre.
+        foreach (var group in claim.Lines.GroupBy(l => (l.CategoryCode, l.ProjectCode)).OrderBy(g => g.Key.CategoryCode).ThenBy(g => g.Key.ProjectCode, StringComparer.Ordinal))
         {
-            var reclaimed = categories.FirstOrDefault(c => c.Code == group.Key)?.VatReclaimable == true;
+            var reclaimed = categories.FirstOrDefault(c => c.Code == group.Key.CategoryCode)?.VatReclaimable == true;
             var groupVat = reclaimed ? group.Sum(l => l.VatAmount) : 0m;
             var net = group.Sum(l => l.Amount) - groupVat;
-            if (net != 0) lines.Add(new PostingLine(ExpenseRole(group.Key), net));
+            if (net != 0) lines.Add(new PostingLine(ExpenseRole(group.Key.CategoryCode), net, group.Key.ProjectCode));
             vat += groupVat;
         }
         if (vat != 0) lines.Add(new PostingLine(VatRole, vat));
@@ -189,10 +197,14 @@ public sealed class PayClaimHandler(IRepository<ExpenseClaim> claims, IReadRepos
 public sealed record CategoryAmount(string CategoryCode, decimal Amount);
 
 /// <summary><c>erp-expenses.claim-posted.v1</c>: a claim booked in Finance, totalled per category. <c>Version</c> is the claim's send number.</summary>
-public sealed record ClaimPosted(string CompanyCode, int ClaimId, string Number, DateOnly Date, string Currency, string EntryNumber, int Version, decimal Total, IReadOnlyList<CategoryAmount> Categories);
+public sealed record ClaimPosted(string CompanyCode, int ClaimId, string Number, DateOnly Date, string Currency, string EntryNumber, int Version, decimal Total, IReadOnlyList<CategoryAmount> Categories,
+    IReadOnlyList<ProjectAmount>? Projects = null);
+
+/// <summary>One project's cost in a booked claim (without reclaimed VAT). The code is the Projects module's; this module does not check it.</summary>
+public sealed record ProjectAmount(string ProjectCode, decimal Amount);
 
 /// <summary>Takes <c>erp-finance.entry-posted.v1</c>: the entry for a claim, its payment or a petty cash voucher is written. The platform saves with the inbox row.</summary>
-public sealed class EntryPostedHandler(IRepository<ExpenseClaim> claims, IRepository<PettyCashFloat> floats, IIntegrationEvents events) : IIntegrationEventHandler
+public sealed class EntryPostedHandler(IRepository<ExpenseClaim> claims, IRepository<PettyCashFloat> floats, IReadRepository<ExpenseCategory> categories, IIntegrationEvents events) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
@@ -207,7 +219,8 @@ public sealed class EntryPostedHandler(IRepository<ExpenseClaim> claims, IReposi
         if (answer.Document!.DocumentType == LedgerRequests.ClaimType)
         {
             // Booking the claim also tells Reporting: published here, saved with the inbox row.
-            if (claim.LedgerBooked(answer.Document.Version, answer.EntryNumber)) LedgerRequests.PublishPosted(events, claim);
+            if (claim.LedgerBooked(answer.Document.Version, answer.EntryNumber))
+                LedgerRequests.PublishPosted(events, claim, [.. await categories.ListAsync(new CategoriesOfCompanySpec(claim.CompanyCode), ct)]);
         }
         else claim.PaymentBooked(answer.Document.Version, answer.EntryNumber);
     }

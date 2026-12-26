@@ -2,8 +2,8 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Expenses",
-    "description": "ERP expenses: expense claims and petty cash, booked through Finance. Expense categories and claims (draft, submit, approve or reject by a second person), sent to Finance to be booked and paid (X2), and petty cash floats with vouchers booked the same way (X3).",
-    "version": "0.4.0"
+    "description": "ERP expenses: expense claims and petty cash, booked through Finance. Expense categories and claims (draft, submit, approve or reject by a second person), sent to Finance to be booked and paid (X2), and petty cash floats with vouchers booked the same way (X3), with reports, Excel files and a booked-claim event for Reporting (X4).",
+    "version": "0.6.0"
   },
   "servers": [
     {
@@ -1608,7 +1608,8 @@
           "description",
           "amount",
           "vatAmount",
-          "receiptRef"
+          "receiptRef",
+          "projectCode"
         ],
         "type": "object",
         "properties": {
@@ -1642,6 +1643,12 @@
               "null",
               "string"
             ]
+          },
+          "projectCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1652,7 +1659,8 @@
           "description",
           "amount",
           "vatAmount",
-          "receiptRef"
+          "receiptRef",
+          "projectCode"
         ],
         "type": "object",
         "properties": {
@@ -1681,6 +1689,12 @@
             "format": "double"
           },
           "receiptRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectCode": {
             "type": [
               "null",
               "string"
